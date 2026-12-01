@@ -92,10 +92,11 @@ void main() {
     // The lesson explains the idea and shows a worked example.
     expect(find.text('How it works'), findsOneWidget);
     expect(find.text('Watch how it works'), findsOneWidget);
+    expect(find.text('Another way to solve it'), findsOneWidget);
     expect(find.text('Worked example'), findsOneWidget);
-    // The question shows twice: once in the player, once in the
-    // text worked example below it.
-    expect(find.text('What is 7 × 8?'), findsNWidgets(2));
+    // The question shows three times: once in each player, once in the
+    // text worked example below them.
+    expect(find.text('What is 7 × 8?'), findsNWidgets(3));
     expect(find.text('Practise this topic (12 questions)'), findsOneWidget);
 
     await tester.tap(find.text('Practise this topic (12 questions)'));
@@ -118,6 +119,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('How it works'), findsOneWidget);
     expect(find.text('Worked example'), findsOneWidget);
+  });
+
+  testWidgets('lesson shows two players with independent controls',
+      (tester) async {
+    await _pumpHome(tester);
+    await _tapTile(tester, 'Number');
+    await _tapTile(tester, 'Multiplication facts');
+
+    // Both players are on screen, each with its own step count.
+    expect(find.text('Watch how it works'), findsOneWidget);
+    expect(find.text('Another way to solve it'), findsOneWidget);
+    expect(find.text('Step 1 of 8'), findsNWidgets(2));
+    // Stepping the second player forward does not move the first.
+    await tester.tap(find.byTooltip('Step forward').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 8'), findsOneWidget);
+    expect(find.text('Step 2 of 8'), findsOneWidget);
   });
 
   testWidgets('drill screen has a scratchpad with Undo and Clear', (tester) async {

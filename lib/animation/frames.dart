@@ -24,6 +24,8 @@ class AnimCell {
 /// top when a column carries or borrows. [underlineAfter] is the
 /// row index to draw a line under, or -1 for no line.
 /// [underlineAfter2] is a second line, for partial products.
+/// [underlineRows] is a list of rows to draw a line under, for
+/// working with more than two steps, such as long division.
 /// [highlightCol] is the column being worked, or -1 for none.
 /// [note] is a small line under the column, such as a running
 /// count for division.
@@ -31,6 +33,7 @@ class ColumnVisual {
   final List<List<AnimCell>> rows;
   final int underlineAfter;
   final int underlineAfter2;
+  final List<int> underlineRows;
   final int highlightCol;
   final String? note;
 
@@ -38,6 +41,7 @@ class ColumnVisual {
     required this.rows,
     this.underlineAfter = -1,
     this.underlineAfter2 = -1,
+    this.underlineRows = const [],
     this.highlightCol = -1,
     this.note,
   });
@@ -154,13 +158,15 @@ class DotsVisual {
 enum GridCellState { empty, col, row, both, highlight, dim }
 
 /// A grid of squares, for area models, fraction multiplication,
-/// exponents and area of a rectangle.
+/// exponents and area of a rectangle. [cellSize] is the side of
+/// one square in logical pixels, smaller when the grid is wide.
 class GridVisual {
   final int rows;
   final int cols;
   final List<List<GridCellState>> cells;
   final String? colLabel;
   final String? rowLabel;
+  final double cellSize;
 
   const GridVisual({
     required this.rows,
@@ -168,6 +174,7 @@ class GridVisual {
     required this.cells,
     this.colLabel,
     this.rowLabel,
+    this.cellSize = 24,
   });
 }
 
@@ -251,6 +258,7 @@ class AnimatedExample {
 List<String> playerStrings() {
   return const [
     'Watch how it works',
+    'Another way to solve it',
     'Play',
     'Pause',
     'Step back',

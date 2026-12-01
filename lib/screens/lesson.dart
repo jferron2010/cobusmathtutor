@@ -29,6 +29,7 @@ class LessonScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final example = lessonExample(lesson);
     final animation = buildAnimation(example);
+    final secondAnimation = buildSecondAnimation(example);
     final drillCount = exercisesFor(lesson.grade, lesson.strand)
         .where((e) => e.isDrill && e.topic == lesson.topic)
         .length;
@@ -57,6 +58,12 @@ class LessonScreen extends StatelessWidget {
           WorkedExamplePlayer(
             example: animation,
             question: example.question,
+          ),
+          const SizedBox(height: 16),
+          WorkedExamplePlayer(
+            example: secondAnimation,
+            question: example.question,
+            title: 'Another way to solve it',
           ),
           const SizedBox(height: 16),
           const Text(

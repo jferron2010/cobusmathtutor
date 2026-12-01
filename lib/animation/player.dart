@@ -15,11 +15,13 @@ import 'visuals.dart';
 class WorkedExamplePlayer extends StatefulWidget {
   final AnimatedExample example;
   final String question;
+  final String title;
 
   const WorkedExamplePlayer({
     super.key,
     required this.example,
     required this.question,
+    this.title = 'Watch how it works',
   });
 
   @override
@@ -30,6 +32,28 @@ class _WorkedExamplePlayerState extends State<WorkedExamplePlayer> {
   var _index = 0;
   var _playing = false;
   Timer? _timer;
+
+  @override
+  void didUpdateWidget(WorkedExamplePlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new example starts at the first frame. Without this, a
+    // reused player keeps the old frame index, which can be past
+    // the end of a shorter animation. The signature compares the
+    // content, not the object, because the lesson screen builds
+    // a fresh animation object on every rebuild.
+    final oldSig = _signature(oldWidget.example);
+    final newSig = _signature(widget.example);
+    if (oldSig != newSig) {
+      _timer?.cancel();
+      _index = 0;
+      _playing = false;
+    }
+  }
+
+  String _signature(AnimatedExample example) {
+    return '${example.answer}|${example.frames.length}|'
+        '${example.frames.map((f) => f.caption).join('|')}';
+  }
 
   @override
   void dispose() {
@@ -102,10 +126,13 @@ class _WorkedExamplePlayerState extends State<WorkedExamplePlayer> {
                   color: colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Watch how it works',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    widget.title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                 ),
                 Text(

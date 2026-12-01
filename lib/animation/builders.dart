@@ -11,6 +11,11 @@
 // When a question cannot be parsed, the builder falls back to
 // revealing the text steps one at a time, so every topic still
 // gets an animated player. All user facing text avoids dashes.
+// v1.4.0 adds a second animated worked example on every lesson,
+// built by buildSecondAnimation below. It teaches the same
+// question type a different way, using a different method from
+// the strategies Ontario schools commonly teach, so the two
+// players together cover what Cobus is likely to meet in class.
 
 import '../content/builders.dart';
 import '../models.dart';
@@ -20,6 +25,21 @@ import 'frames.dart';
 AnimatedExample buildAnimation(MathExercise ex) {
   try {
     final built = _buildForTopic(ex);
+    if (built != null && built.frames.isNotEmpty) return built;
+  } catch (_) {
+    // Fall through to the text step animation below.
+  }
+  return _linesAnimation(ex);
+}
+
+/// The second animated worked example for a lesson example
+/// exercise: another way to solve the same question type, with a
+/// different method from the first player. Falls back to the
+/// text step animation when no second method fits, so every
+/// lesson still gets a second player.
+AnimatedExample buildSecondAnimation(MathExercise ex) {
+  try {
+    final built = _buildSecondForTopic(ex);
     if (built != null && built.frames.isNotEmpty) return built;
   } catch (_) {
     // Fall through to the text step animation below.
@@ -37,50 +57,56 @@ List<String> allAnimationStrings(
   final out = <String>[...playerStrings()];
   for (final lesson in lessons) {
     final ex = exampleFor(lesson);
-    final anim = buildAnimation(ex);
-    for (final frame in anim.frames) {
-      out.add(frame.caption);
-      final v = frame.visual;
-      if (v is ColumnVisual && v.note != null) out.add(v.note!);
-      if (v is BarsVisual && v.resultLabel != null) {
-        out.add(v.resultLabel!);
+    _addAnimationStrings(buildAnimation(ex), out);
+    _addAnimationStrings(buildSecondAnimation(ex), out);
+  }
+  return out;
+}
+
+/// Every caption and visual label in one animation, added to
+/// [out], for the no dash test.
+void _addAnimationStrings(AnimatedExample anim, List<String> out) {
+  for (final frame in anim.frames) {
+    out.add(frame.caption);
+    final v = frame.visual;
+    if (v is ColumnVisual && v.note != null) out.add(v.note!);
+    if (v is BarsVisual && v.resultLabel != null) {
+      out.add(v.resultLabel!);
+    }
+    if (v is TilesVisual && v.runningTotal != null) {
+      out.add(v.runningTotal!);
+    }
+    if (v is DotsVisual && v.countLabel != null) {
+      out.add(v.countLabel!);
+    }
+    if (v is GridVisual) {
+      if (v.colLabel != null) out.add(v.colLabel!);
+      if (v.rowLabel != null) out.add(v.rowLabel!);
+    }
+    if (v is LinesVisual) out.addAll(v.lines);
+    if (v is NumberLineVisual) {
+      for (final p in v.points) {
+        out.add(p.label);
       }
-      if (v is TilesVisual && v.runningTotal != null) {
-        out.add(v.runningTotal!);
+      if (v.arrowLabel != null) out.add(v.arrowLabel!);
+    }
+    if (v is ShapeVisual) {
+      out.add(v.labelA);
+      out.add(v.labelB);
+      out.add(v.labelC);
+      out.addAll(v.valueLabels);
+    }
+    if (v is BarsVisual) {
+      for (final b in v.bars) {
+        out.add(b.label);
       }
-      if (v is DotsVisual && v.countLabel != null) {
-        out.add(v.countLabel!);
-      }
-      if (v is GridVisual) {
-        if (v.colLabel != null) out.add(v.colLabel!);
-        if (v.rowLabel != null) out.add(v.rowLabel!);
-      }
-      if (v is LinesVisual) out.addAll(v.lines);
-      if (v is NumberLineVisual) {
-        for (final p in v.points) {
-          out.add(p.label);
-        }
-        if (v.arrowLabel != null) out.add(v.arrowLabel!);
-      }
-      if (v is ShapeVisual) {
-        out.add(v.labelA);
-        out.add(v.labelB);
-        out.add(v.labelC);
-        out.addAll(v.valueLabels);
-      }
-      if (v is BarsVisual) {
-        for (final b in v.bars) {
-          out.add(b.label);
-        }
-      }
-      if (v is DotsVisual) {
-        for (final g in v.groups) {
-          out.add(g.label);
-        }
+    }
+    if (v is DotsVisual) {
+      for (final g in v.groups) {
+        out.add(g.label);
       }
     }
   }
-  return out;
 }
 
 // -----------------------------------------------------------------
@@ -124,6 +150,56 @@ List<double> _numbers(String question) {
     if (v != null) out.add(v);
   }
   return out;
+}
+
+/// All numbers in a question, in order, keeping thousands
+/// commas together, so 45,210 is one number, not two.
+List<double> _commaNumbers(String question) {
+  final out = <double>[];
+  for (final m in RegExp(r'[−\-]?[0-9][0-9,]*(\.[0-9]+)?')
+      .allMatches(question)) {
+    final v = _num(m.group(0)!);
+    if (v != null) out.add(v);
+  }
+  return out;
+}
+
+/// The sign in a question as an int: a minus gives a negative
+/// number, a plus gives a positive one.
+int _signed(String op, int value) => op == '−' ? -value : value;
+
+/// The prime factors of a whole number, smallest first.
+List<int> _primeFactors(int n) {
+  final out = <int>[];
+  var rest = n;
+  var p = 2;
+  while (p * p <= rest) {
+    while (rest % p == 0) {
+      out.add(p);
+      rest ~/= p;
+    }
+    p++;
+  }
+  if (rest > 1) out.add(rest);
+  return out;
+}
+
+/// True when [n] has a factor other than 1 and itself.
+bool _isComposite(int n) {
+  if (n < 4) return false;
+  for (var i = 2; i * i <= n; i++) {
+    if (n % i == 0) return true;
+  }
+  return false;
+}
+
+/// 10 to the power of [n].
+int _pow10(int n) {
+  var v = 1;
+  for (var i = 0; i < n; i++) {
+    v *= 10;
+  }
+  return v;
 }
 
 /// A row of cells from a plain string. [highlight] marks one
@@ -818,7 +894,12 @@ AnimatedExample _barsFractionOf(MathExercise ex) {
   if (fr.isEmpty || nums.isEmpty) return _linesAnimation(ex);
   final n = fr[0].$1;
   final d = fr[0].$2;
-  final total = nums.first.toInt();
+  // The total is the number that is not part of the fraction:
+  // in "2/3 of 12" it is 12, in "24 counters, 1/3 are red"
+  // it is 24.
+  final total = nums
+      .firstWhere((v) => v != n && v != d, orElse: () => nums.last)
+      .toInt();
   final perPart = total ~/ d;
   final taken = perPart * n;
   final frames = <AnimFrame>[];
@@ -2833,4 +2914,3434 @@ AnimatedExample? _buildForTopic(MathExercise ex) {
     default:
       return null;
   }
+}
+
+// -----------------------------------------------------------------
+// v1.4.0: a second way to solve it
+// -----------------------------------------------------------------
+// Every lesson gets a second animated worked example, below the
+// first player, labelled "Another way to solve it". It teaches
+// the same question type with a different method, picked from
+// the strategies Ontario schools commonly teach, so the two
+// players together cover what Cobus is likely to meet in class.
+// The pairs, by topic group:
+//   column addition and subtraction: breaking numbers apart by
+//     place value, or jumps on a number line for decimals
+//   multiplication facts: skip counting on a number line
+//   division facts: jumping back on a number line
+//   two digit multiplication: area model
+//   three digit division: long division on paper
+//   fractions: number lines against fraction bars, and bars
+//     against number lines where the first player used lines
+//   decimals: number lines against place value tiles
+//   comparing and ordering: place value tiles against number
+//     lines
+//   rounding: place value tiles against number lines
+//   integers: plus and minus chips, and dot groups for
+//     multiplication and division
+//   patterns and sequences: number lines against tiles
+//   equations: number lines and working backwards against
+//     the first player's method
+//   ratios, rates and money: bars, dots and working lines
+//     against the first player's method
+//   statistics and probability: fair sharing, crossing off
+//     and counting outcomes against tiles and dots
+//   place value and factors: expanded form, prime factors
+//     and divisibility checks against tiles
+//   shapes, graphs and measurement: the same diagram kinds
+//     as the first player, with a different working route
+//     where one exists, and the text steps where the shape
+//     itself is the method
+// Where the first player already uses one of a pair, the
+// second uses the other. Both players work the same example
+// question wherever the methods allow it.
+
+/// Picks the second method for a topic. Returns null when no
+/// second method fits, and the caller falls back to the text
+/// step animation.
+AnimatedExample? _buildSecondForTopic(MathExercise ex) {
+  final key = '${ex.grade.number} ${ex.topic}';
+  switch (key) {
+    // Grade 5
+    case '5 Adding 4 digit numbers':
+      return _linesBreakApart(ex, '+');
+    case '5 Subtracting 4 digit numbers':
+      return _linesBreakApart(ex, '−');
+    case '5 Multiplication facts':
+      return _lineSkipCount(ex);
+    case '5 Division facts':
+      return _lineDivJumps(ex);
+    case '5 Fractions with like denominators':
+      return _lineFractionAdd(ex);
+    case '5 Adding decimals':
+      return _lineJumpsAddSub(ex, '+');
+    case '5 Subtracting decimals':
+      return _linesBreakApart(ex, '−');
+    case '5 Percentages':
+      return _linePercent(ex);
+    case '5 Comparing whole numbers':
+      return _tilesCompareWhole(ex);
+    case '5 Multiplying 2 digit numbers':
+      return _gridAreaModel(ex);
+    case '5 Dividing 3 digit numbers':
+      return _columnLongDiv(ex);
+    case '5 Multiplying and dividing by unit fractions':
+      return _lineWholeTimesFraction(ex);
+    case '5 Equivalent fractions':
+      return _lineEquivalentFractions(ex);
+    case '5 Comparing fractions':
+      return _lineCompareFractions(ex);
+    case '5 Fractions of a set':
+      return _barsFractionOfSet(ex);
+    case '5 Comparing and ordering decimals':
+      return _tilesCompareDecimals(ex);
+    case '5 Rounding decimals':
+      return _tilesRound(ex);
+    case '5 Tenths and hundredths':
+      return _linesDivideBy10(ex);
+    case '5 Equivalent ratios and rates':
+      return _dotsRatio(ex);
+    case '5 Number patterns':
+      return _lineSequence(
+        ex,
+        values: const [5, 9, 13, 17, 21],
+        labels: const ['5', '9', '13', '17', '21'],
+        highlight: 4,
+        step: '4',
+      );
+    case '5 One step equations':
+      return _lineEquation(ex);
+    case '5 Evaluating expressions':
+      return _tilesSubstitute(ex);
+    case '5 Inequalities':
+      return _lineInequality(ex);
+    case '5 Reading a bar graph':
+      return _linesBarGraph(ex);
+    case '5 Angles in a triangle':
+      return _linesAnglesTriangle(ex);
+    case '5 Metric conversions':
+      return _lineConvert(ex);
+    case '5 Area of a rectangle':
+      return _linesAreaFormula(ex);
+    case '5 Perimeter':
+      return _linesPerimeter(ex);
+    case '5 Coordinate grid':
+      return _linesFindPoint(ex);
+    case '5 Slides, flips, and turns':
+      return _linesPointMove(ex);
+    case '5 Mean, median, and mode':
+      return _linesFairShare(ex);
+    case '5 Probability':
+      return _barsOnePart(ex, 3, 10);
+    case '5 Best value':
+      return _dotsBestValue(ex);
+    case '5 Budgets':
+      return _lineBudget(ex);
+    case '5 Cost with tax':
+      return _linesPercentBuild(ex);
+    case '5 Unit rates':
+      return _barsUnitRates(ex);
+    // Grade 6
+    case '6 Adding integers':
+    case '6 Subtracting integers':
+      return _tilesIntegerChips(ex);
+    case '6 Dividing by a fraction':
+      return _lineDivideByFraction(ex);
+    case '6 Multiplying decimals':
+      return _lineMultDecimal(ex);
+    case '6 Fractions with unlike denominators':
+      return _lineFractionAdd(ex);
+    case '6 Whole numbers to 1,000,000':
+      return _linesExpandedForm(ex);
+    case '6 Comparing integers, decimals, and fractions':
+      return _linesConversion(ex);
+    case '6 Rounding decimals':
+      return _tilesRound(ex);
+    case '6 Divisibility rules':
+      return _linesDivisibilityCheck(ex);
+    case '6 Prime factorization':
+      return _linesFactorTree(ex);
+    case '6 Mental math percents':
+      return _linePercent(ex);
+    case '6 Dividing decimals':
+      return _lineShareDecimal(ex);
+    case '6 Multiplying fractions by a whole number':
+      return _lineWholeTimesFraction(ex);
+    case '6 Fraction of a whole number':
+      return _barsFractionOfSet(ex);
+    case '6 Multiplying by tenths':
+    case '6 Dividing by decimal tenths':
+      return _tilesShiftDecimal(ex);
+    case '6 Ratios':
+      return _linesCrossMultiplyRatio(ex);
+    case '6 Unit rates':
+      return _linesSimplifyDivide(ex);
+    case '6 Growing patterns':
+      return _lineSequence(
+        ex,
+        values: const [3, 6, 9, 12, 30],
+        labels: const ['3', '6', '9', '12', '30'],
+        highlight: 4,
+        step: '3',
+        arrowOnLast: false,
+      );
+    case '6 Two step equations':
+      return _linesWorkBackwards(ex);
+    case '6 Evaluating expressions':
+      return _tilesSubstitute(ex);
+    case '6 Combining like terms':
+      return _tilesLikeTerms(ex);
+    case '6 Inequalities':
+      return _lineInequality(ex);
+    case '6 Pattern rules with equations':
+      return _lineSequence(
+        ex,
+        values: const [3, 7, 11, 15, 19, 23, 27, 31, 35, 39],
+        labels: const ['3', '7', '11', '15', '19', '23', '27', '31', '35', '39'],
+        highlight: 9,
+        step: '4',
+      );
+    case '6 Mean average':
+      return _linesFairShare(ex);
+    case '6 Reading a broken line graph':
+      return _linesLineGraph(ex);
+    case '6 Area of a parallelogram':
+      return _linesAreaFormula(ex);
+    case '6 Surface area of a rectangular prism':
+      return _linesSurfaceAreaFaces(ex);
+    case '6 Complementary and supplementary angles':
+      return _linesAnglesPair(ex);
+    case '6 Quadrilaterals':
+      return _linesQuadrilateral(ex);
+    case '6 Coordinate grid in four quadrants':
+      return _linesFindPoint(ex);
+    case '6 Transformations':
+      return _linesPointMove(ex);
+    case '6 Median and mode':
+      return _linesMedianCrossOff(ex);
+    case '6 Probability as a fraction, decimal, or percent':
+      return _barsOnePart(ex, 4, 10);
+    case '6 Independent events':
+      return _linesOutcomes(ex);
+    case '6 Area of a trapezoid':
+      return _linesTrapezoid(ex);
+    case '6 Volume of a rectangular prism':
+      return _linesVolumeLayers(ex);
+    case '6 Simple interest':
+      return _linesPerHundred(ex);
+    case '6 Saving goals':
+      return _linesHalve(ex);
+    // Grade 7
+    case '7 Adding and subtracting integers':
+      return _tilesIntegerChips(ex);
+    case '7 Fractions with unlike denominators':
+      return _lineFractionAdd(ex);
+    case '7 Factors and multiples':
+      return _linesPrimeFactorsGCF(ex);
+    case '7 Exponents and square roots':
+      return _dotsExponent(ex);
+    case '7 Fractions, decimals, and percents':
+      return _lineFractionDecimal(ex);
+    case '7 Common equivalents':
+      return _linesCheckMultiply(ex);
+    case '7 Whole numbers to 1 billion':
+      return _linesExpandedForm(ex);
+    case '7 Comparing and ordering rational numbers':
+      return _linesConversion(ex);
+    case '7 Numbers between two amounts':
+      return _barsBetween(ex);
+    case '7 Rounding decimals':
+      return _tilesRound(ex);
+    case '7 Multiplying integers':
+      return _dotsMultInteger(ex);
+    case '7 Dividing integers':
+      return _dotsDivInteger(ex);
+    case '7 Multiplying fractions':
+      return _barsMultiplyFractions(ex);
+    case '7 Dividing fractions':
+      return _lineDivideFractions(ex);
+    case '7 Multiplying and dividing decimals':
+      return _lineMultDecimal(ex);
+    case '7 Percent increase and decrease':
+      return _linesPercentIncrease2(ex);
+    case '7 Patterns with integers':
+      return _lineSequence(
+        ex,
+        values: const [-2, 3, 8, 13, 18, 23],
+        labels: const ['−2', '3', '8', '13', '18', '23'],
+        highlight: 5,
+        step: '5',
+      );
+    case '7 Combining like terms':
+      return _tilesLikeTerms(ex);
+    case '7 Inequalities':
+      return _lineInequality(ex);
+    case '7 Evaluating expressions':
+      return _tilesSubstitute(ex);
+    case '7 Order of operations':
+      return _tilesOrderOfOps(ex);
+    case '7 Equations with x on both sides':
+      return _linesBothSidesAlt(ex);
+    case '7 Proportional relationships':
+      return _barsProportional(ex);
+    case '7 Reading a circle graph':
+      return _linesPieValues(ex);
+    case '7 Area of a circle':
+      return _linesCircleArea(ex);
+    case '7 Volume of a cylinder':
+      return _linesCylinderVolume(ex);
+    case '7 Scale and dilations':
+      return _linesScale(ex);
+    case '7 Circumference of a circle':
+      return _linesCircumference(ex);
+    case '7 Surface area of a cylinder':
+      return _linesCylinderSurface(ex);
+    case '7 Volume and capacity':
+      return _lineConvert(ex);
+    case '7 Transformations on a coordinate grid':
+      return _linesFlip(ex);
+    case '7 Independent events':
+      return _linesOutcomes(ex);
+    case '7 Mean, median, and mode changes':
+      return _linesMeanChange(ex);
+    case '7 Dependent events':
+      return _linesTreeFractions(ex);
+    case '7 Exchange rates':
+      return _linesDoubleRate(ex);
+    case '7 Interest on savings and loans':
+      return _linesPerHundred(ex);
+    case '7 Exchange rates, Canadian to US':
+      return _linesGuessCheck(ex);
+    case '7 Budgets for savings goals':
+      return _linesTotalsRoute(ex);
+    case '7 Comparing loan rates':
+      return _linesOnePercent(ex);
+    default:
+      return null;
+  }
+}
+
+// -----------------------------------------------------------------
+// Second method helpers
+// -----------------------------------------------------------------
+
+/// Frames from a custom list of working lines, revealed one at
+/// a time, the newest line highlighted. The last line states the
+/// answer.
+AnimatedExample _customLines(List<String> lines, String answer) {
+  final frames = <AnimFrame>[];
+  for (var i = 0; i < lines.length; i++) {
+    frames.add(
+      AnimFrame(
+        caption: lines[i],
+        visual: LinesVisual(
+          lines: lines.sublist(0, i + 1),
+          highlightLine: i,
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.lines, answer: answer);
+}
+
+/// The place value parts of a whole number, largest first, such
+/// as 2781 becomes 2000, 700, 80, 1.
+List<int> _placeParts(int value) {
+  final parts = <int>[];
+  var place = 1;
+  var rest = value;
+  while (rest > 0) {
+    final digit = rest % 10;
+    if (digit != 0) parts.add(digit * place);
+    rest ~/= 10;
+    place *= 10;
+  }
+  return parts.reversed.toList();
+}
+
+/// The place value parts of a number, largest first, such as
+/// 1.6 becomes 1 and 0.6, and 2781 becomes 2000, 700, 80, 1.
+List<double> _decimalParts(double value) {
+  final text = fmtNum(value);
+  if (!text.contains('.')) {
+    return _placeParts(value.toInt()).map((p) => p.toDouble()).toList();
+  }
+  final whole = int.parse(text.split('.')[0]);
+  final frac = text.split('.')[1];
+  final parts = <double>[];
+  parts.addAll(_placeParts(whole).map((p) => p.toDouble()));
+  var place = 0.1;
+  for (var i = 0; i < frac.length; i++) {
+    final digit = int.parse(frac[i]);
+    if (digit != 0) parts.add(digit * place);
+    place /= 10;
+  }
+  return parts;
+}
+
+// -----------------------------------------------------------------
+// Second methods: addition and subtraction
+// -----------------------------------------------------------------
+
+/// Add or subtract in chunks: break the second number into
+/// place value parts and add or take away one part at a time.
+/// A different way from the column method, and the way many
+/// classrooms teach mental maths.
+AnimatedExample _linesBreakApart(MathExercise ex, String op) {
+  final parsed = _binary(ex.question);
+  if (parsed == null) return _linesAnimation(ex);
+  final a = parsed.a;
+  final b = parsed.b;
+  final parts = _decimalParts(b);
+  if (parts.isEmpty) return _linesAnimation(ex);
+  final lines = <String>[];
+  var running = a;
+  for (final part in parts) {
+    final before = running;
+    running = op == '+' ? running + part : running - part;
+    lines.add(
+      '${fmtNum(before)} $op ${fmtNum(part)} = ${fmtNum(running)}.',
+    );
+  }
+  lines.add(ex.steps.last);
+  return _customLines(lines, ex.answer);
+}
+
+/// Add or subtract on a number line: jump by the place value
+/// parts of the second number.
+AnimatedExample _lineJumpsAddSub(MathExercise ex, String op) {
+  final parsed = _binary(ex.question);
+  if (parsed == null) return _linesAnimation(ex);
+  final a = parsed.a;
+  final b = parsed.b;
+  final parts = _decimalParts(b);
+  if (parts.isEmpty) return _linesAnimation(ex);
+  final landings = <double>[a];
+  var running = a;
+  for (final part in parts) {
+    running = op == '+' ? running + part : running - part;
+    landings.add(running);
+  }
+  final lo = landings.reduce((x, y) => x < y ? x : y);
+  final hi = landings.reduce((x, y) => x > y ? x : y);
+  final pad = (hi - lo) * 0.15 + 0.05;
+  final frames = <AnimFrame>[];
+  frames.add(
+    AnimFrame(
+      caption: 'Start at ${fmtNum(a)}.',
+      visual: NumberLineVisual(
+        min: lo - pad,
+        max: hi + pad,
+        points: [LinePoint(value: a, label: fmtNum(a))],
+      ),
+    ),
+  );
+  for (var i = 0; i < parts.length; i++) {
+    final to = landings[i + 1];
+    final points = <LinePoint>[
+      for (var j = 0; j <= i + 1; j++)
+        LinePoint(
+          value: landings[j],
+          label: fmtNum(landings[j]),
+          highlighted: j == i + 1,
+          dim: j < i + 1,
+        ),
+    ];
+    frames.add(
+      AnimFrame(
+        caption: i == parts.length - 1
+            ? ex.steps.last
+            : 'Jump ${op == '+' ? '+' : minus}${fmtNum(parts[i])} to ${fmtNum(to)}.',
+        visual: NumberLineVisual(
+          min: lo - pad,
+          max: hi + pad,
+          points: points,
+          arrowFrom: landings[i],
+          arrowTo: to,
+          arrowLabel: op == '+'
+              ? '+${fmtNum(parts[i])}'
+              : '$minus${fmtNum(parts[i])}',
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.numberLine, answer: ex.answer);
+}
+
+/// Multiplication facts as jumps on a number line: count by the
+/// second number, one jump for each group.
+AnimatedExample _lineSkipCount(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '×') return _linesAnimation(ex);
+  final groups = parsed.a.toInt();
+  final size = parsed.b.toInt();
+  final total = groups * size;
+  final frames = <AnimFrame>[];
+  for (var g = 0; g <= groups; g++) {
+    final points = <LinePoint>[
+      for (var i = 0; i <= g; i++)
+        LinePoint(
+          value: (i * size).toDouble(),
+          label: '${i * size}',
+          highlighted: i == g && g > 0,
+        ),
+    ];
+    frames.add(
+      AnimFrame(
+        caption: g == 0
+            ? ex.steps.first
+            : g == groups
+                ? ex.steps.last
+                : 'Jump $g of $groups: ${g * size}.',
+        visual: NumberLineVisual(
+          min: 0,
+          max: (total + size).toDouble(),
+          points: points,
+          arrowFrom: g > 0 ? ((g - 1) * size).toDouble() : null,
+          arrowTo: g > 0 ? (g * size).toDouble() : null,
+          arrowLabel: g > 0 ? '+$size' : null,
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.numberLine, answer: ex.answer);
+}
+
+/// Division facts as jumps back on a number line: start at the
+/// total and jump back by the divisor, counting the jumps.
+AnimatedExample _lineDivJumps(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '÷') return _linesAnimation(ex);
+  final total = parsed.a.toInt();
+  final size = parsed.b.toInt();
+  final jumps = total ~/ size;
+  final frames = <AnimFrame>[];
+  for (var j = 0; j <= jumps; j++) {
+    final value = total - j * size;
+    final points = <LinePoint>[
+      for (var i = 0; i <= j; i++)
+        LinePoint(
+          value: (total - i * size).toDouble(),
+          label: '${total - i * size}',
+          highlighted: i == j && j > 0,
+        ),
+    ];
+    frames.add(
+      AnimFrame(
+        caption: j == 0
+            ? ex.steps.first
+            : j == jumps
+                ? ex.steps.last
+                : 'Jump $j of $jumps back: $value left.',
+        visual: NumberLineVisual(
+          min: 0,
+          max: (total + size).toDouble(),
+          points: points,
+          arrowFrom: j > 0 ? (total - (j - 1) * size).toDouble() : null,
+          arrowTo: j > 0 ? value.toDouble() : null,
+          arrowLabel: j > 0 ? '$minus$size' : null,
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.numberLine, answer: ex.answer);
+}
+
+// -----------------------------------------------------------------
+// Second methods: fractions
+// -----------------------------------------------------------------
+
+/// Adding fractions on a number line: mark the first fraction,
+/// then jump by the second.
+AnimatedExample _lineFractionAdd(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  if (fr.length < 2) return _linesAnimation(ex);
+  final f1 = fr[0].$1 / fr[0].$2;
+  final f2 = fr[1].$1 / fr[1].$2;
+  final sum = f1 + f2;
+  final top = sum > 1 ? sum : 1.0;
+  final label1 = '${fr[0].$1}/${fr[0].$2}';
+  final labelSum = ex.answer;
+  final max = top + 0.1;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: 0,
+          max: max,
+          points: [
+            const LinePoint(value: 0, label: '0'),
+            LinePoint(value: f1, label: label1),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: NumberLineVisual(
+          min: 0,
+          max: max,
+          points: [
+            const LinePoint(value: 0, label: '0', dim: true),
+            LinePoint(value: f1, label: label1, dim: true),
+            LinePoint(value: sum, label: labelSum, highlighted: true),
+          ],
+          arrowFrom: f1,
+          arrowTo: sum,
+          arrowLabel: '+${fr[1].$1}/${fr[1].$2}',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: NumberLineVisual(
+          min: 0,
+          max: max,
+          points: [
+            const LinePoint(value: 0, label: '0', dim: true),
+            LinePoint(value: f1, label: label1, dim: true),
+            LinePoint(value: sum, label: labelSum, highlighted: true),
+          ],
+          arrowFrom: f1,
+          arrowTo: sum,
+          arrowLabel: '+${fr[1].$1}/${fr[1].$2}',
+        ),
+      ),
+    ],
+    kind: AnimKind.numberLine,
+    answer: ex.answer,
+  );
+}
+
+/// Comparing fractions on a number line: both fractions are
+/// plotted, and the greater one is highlighted.
+AnimatedExample _lineCompareFractions(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  if (fr.length < 2) return _linesAnimation(ex);
+  final v1 = fr[0].$1 / fr[0].$2;
+  final v2 = fr[1].$1 / fr[1].$2;
+  final firstBigger = v1 > v2;
+  final label1 = '${fr[0].$1}/${fr[0].$2}';
+  final label2 = '${fr[1].$1}/${fr[1].$2}';
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: 0,
+          max: 1.1,
+          points: [
+            const LinePoint(value: 0, label: '0'),
+            LinePoint(value: v1, label: label1),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: 0,
+          max: 1.1,
+          points: [
+            const LinePoint(value: 0, label: '0', dim: true),
+            LinePoint(value: v1, label: label1),
+            LinePoint(value: v2, label: label2),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: NumberLineVisual(
+          min: 0,
+          max: 1.1,
+          points: [
+            const LinePoint(value: 0, label: '0', dim: true),
+            LinePoint(
+              value: v1,
+              label: label1,
+              highlighted: firstBigger,
+              dim: !firstBigger,
+            ),
+            LinePoint(
+              value: v2,
+              label: label2,
+              highlighted: !firstBigger,
+              dim: firstBigger,
+            ),
+          ],
+        ),
+      ),
+    ],
+    kind: AnimKind.numberLine,
+    answer: ex.answer,
+  );
+}
+
+/// Equivalent fractions on a number line: the same point is
+/// marked on a line split into more parts.
+AnimatedExample _lineEquivalentFractions(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  if (fr.isEmpty) return _linesAnimation(ex);
+  final n = fr[0].$1;
+  final d = fr[0].$2;
+  var mult = 2;
+  final m = RegExp(r'by (\d+)').firstMatch(ex.steps.first);
+  if (m != null) mult = int.parse(m.group(1)!);
+  final d2 = d * mult;
+  final n2 = n * mult;
+  List<LinePoint> ticks(int denom, int num, bool highlight) {
+    return [
+      for (var i = 0; i <= denom; i++)
+        LinePoint(
+          value: i / denom,
+          label: i == num ? '$num/$denom' : '',
+          highlighted: i == num && highlight,
+          dim: i != num,
+        ),
+    ];
+  }
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: 0,
+          max: 1.1,
+          points: ticks(d, n, true),
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: NumberLineVisual(
+          min: 0,
+          max: 1.1,
+          points: ticks(d2, n2, true),
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: NumberLineVisual(
+          min: 0,
+          max: 1.1,
+          points: ticks(d2, n2, true),
+        ),
+      ),
+    ],
+    kind: AnimKind.numberLine,
+    answer: ex.answer,
+  );
+}
+
+/// A fraction of a set as a bar: split the whole into equal
+/// parts and shade the parts taken.
+AnimatedExample _barsFractionOfSet(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  final nums = _numbers(ex.question);
+  if (fr.isEmpty || nums.isEmpty) return _linesAnimation(ex);
+  final n = fr[0].$1;
+  final d = fr[0].$2;
+  // The total is the number that is not part of the fraction:
+  // in "2/3 of 12" it is 12, in "24 counters, 1/3 are red"
+  // it is 24.
+  final total = nums
+      .firstWhere((v) => v != n && v != d, orElse: () => nums.last)
+      .toInt();
+  final perPart = total ~/ d;
+  final taken = perPart * n;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: BarsVisual(
+          bars: [BarSpec(segments: d, shaded: 0, label: '$total in all')],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: BarsVisual(
+          bars: [
+            BarSpec(
+              segments: d,
+              shaded: n,
+              label: '$n/$d is $taken',
+              highlighted: true,
+            ),
+          ],
+          resultLabel: '$taken',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: BarsVisual(
+          bars: [
+            BarSpec(
+              segments: d,
+              shaded: n,
+              label: '$n/$d is $taken',
+              highlighted: true,
+            ),
+          ],
+          resultLabel: ex.answer,
+        ),
+      ),
+    ],
+    kind: AnimKind.bars,
+    answer: ex.answer,
+  );
+}
+
+/// A whole number times a fraction as jumps on a number line:
+/// jump by the fraction once for each whole.
+AnimatedExample _lineWholeTimesFraction(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  final nums = _numbers(ex.question);
+  if (fr.isEmpty || nums.isEmpty) return _linesAnimation(ex);
+  final n = fr[0].$1;
+  final d = fr[0].$2;
+  final whole = nums.first.toInt();
+  final step = n / d;
+  final total = whole * step;
+  final frames = <AnimFrame>[];
+  for (var i = 0; i <= whole; i++) {
+    final value = i * step;
+    final points = <LinePoint>[
+      const LinePoint(value: 0, label: '0'),
+      for (var j = 1; j <= i; j++)
+        LinePoint(
+          value: j * step,
+          label: mixedStr(j * n, d),
+          highlighted: j == i,
+        ),
+    ];
+    frames.add(
+      AnimFrame(
+        caption: i == 0
+            ? ex.steps.first
+            : i == whole
+                ? ex.steps.last
+                : 'Jump $i of $whole: ${mixedStr(i * n, d)}.',
+        visual: NumberLineVisual(
+          min: 0,
+          max: total + step,
+          points: points,
+          arrowFrom: i > 0 ? (i - 1) * step : null,
+          arrowTo: i > 0 ? value : null,
+          arrowLabel: i > 0 ? '+$n/$d' : null,
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.numberLine, answer: ex.answer);
+}
+
+/// Dividing by a fraction as jumps on a number line: jump by
+/// the fraction until the whole is covered, and count the jumps.
+AnimatedExample _lineDivideByFraction(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  final nums = _numbers(ex.question);
+  if (fr.isEmpty || nums.isEmpty) return _linesAnimation(ex);
+  final n = fr[0].$1;
+  final d = fr[0].$2;
+  final whole = nums.first.toInt();
+  final step = n / d;
+  final jumps = (whole / step).round();
+  final frames = <AnimFrame>[];
+  for (var i = 0; i <= jumps; i++) {
+    final value = i * step;
+    final points = <LinePoint>[
+      const LinePoint(value: 0, label: '0'),
+      for (var j = 1; j <= i; j++)
+        LinePoint(
+          value: j * step,
+          label: mixedStr(j * n, d),
+          highlighted: j == i,
+        ),
+    ];
+    frames.add(
+      AnimFrame(
+        caption: i == 0
+            ? ex.steps.first
+            : i == jumps
+                ? ex.steps.last
+                : 'Jump $i: ${mixedStr(i * n, d)}.',
+        visual: NumberLineVisual(
+          min: 0,
+          max: whole + step,
+          points: points,
+          arrowFrom: i > 0 ? (i - 1) * step : null,
+          arrowTo: i > 0 ? value : null,
+          arrowLabel: i > 0 ? '+$n/$d' : null,
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.numberLine, answer: ex.answer);
+}
+
+/// Dividing fractions on a number line: count how many of the
+/// second fraction fit in the first.
+AnimatedExample _lineDivideFractions(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  if (fr.length < 2) return _linesAnimation(ex);
+  final n1 = fr[0].$1;
+  final d1 = fr[0].$2;
+  final n2 = fr[1].$1;
+  final d2 = fr[1].$2;
+  final first = n1 / d1;
+  final second = n2 / d2;
+  final label1 = '$n1/$d1';
+  final label2 = '$n2/$d2';
+  final leftoverTop = n1 * d2 - d1 * n2;
+  final leftover = mixedStr(leftoverTop, d1 * d2);
+  final max = first + second;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: 0,
+          max: max,
+          points: [
+            const LinePoint(value: 0, label: '0'),
+            LinePoint(value: first, label: label1),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: leftoverTop == 0
+            ? 'It fits exactly, with nothing left over.'
+            : 'One $label2 fits, with $leftover left over.',
+        visual: NumberLineVisual(
+          min: 0,
+          max: max,
+          points: [
+            const LinePoint(value: 0, label: '0', dim: true),
+            LinePoint(value: second, label: label2, highlighted: true),
+            LinePoint(value: first, label: label1),
+          ],
+          arrowFrom: 0,
+          arrowTo: second,
+          arrowLabel: '1 group',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: NumberLineVisual(
+          min: 0,
+          max: max,
+          points: [
+            const LinePoint(value: 0, label: '0', dim: true),
+            LinePoint(value: second, label: label2, dim: true),
+            LinePoint(value: first, label: label1, highlighted: true),
+          ],
+          arrowFrom: second,
+          arrowTo: first,
+          arrowLabel: 'part of a group',
+        ),
+      ),
+    ],
+    kind: AnimKind.numberLine,
+    answer: ex.answer,
+  );
+}
+
+/// Multiplying fractions as a bar: split each part again and
+/// count the pieces.
+AnimatedExample _barsMultiplyFractions(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  if (fr.length < 2) return _linesAnimation(ex);
+  final n1 = fr[0].$1;
+  final d1 = fr[0].$2;
+  final n2 = fr[1].$1;
+  final d2 = fr[1].$2;
+  final total = d1 * d2;
+  final shaded = n1 * n2;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: BarsVisual(
+          bars: [BarSpec(segments: d1, shaded: n1, label: '$n1/$d1')],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: BarsVisual(
+          bars: [
+            BarSpec(
+              segments: total,
+              shaded: shaded,
+              label: '$shaded/$total',
+              highlighted: true,
+            ),
+          ],
+          resultLabel: ex.answer,
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: BarsVisual(
+          bars: [
+            BarSpec(
+              segments: total,
+              shaded: shaded,
+              label: '$shaded/$total',
+              highlighted: true,
+            ),
+          ],
+          resultLabel: ex.answer,
+        ),
+      ),
+    ],
+    kind: AnimKind.bars,
+    answer: ex.answer,
+  );
+}
+
+/// A fraction as a decimal on a number line: the fraction point
+/// sits between the tenths.
+AnimatedExample _lineFractionDecimal(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  if (fr.isEmpty) return _linesAnimation(ex);
+  final n = fr[0].$1;
+  final d = fr[0].$2;
+  List<LinePoint> ticks(bool highlight) {
+    return [
+      for (var i = 0; i <= d; i++)
+        LinePoint(
+          value: i / d,
+          label: i == n
+              ? '$n/$d = ${ex.answer}'
+              : i == 0
+                  ? '0'
+                  : i == d
+                      ? '1'
+                      : '',
+          highlighted: i == n && highlight,
+          dim: i != n,
+        ),
+    ];
+  }
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: 0,
+          max: 1.1,
+          points: ticks(false),
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: NumberLineVisual(
+          min: 0,
+          max: 1.1,
+          points: ticks(true),
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: NumberLineVisual(
+          min: 0,
+          max: 1.1,
+          points: ticks(true),
+        ),
+      ),
+    ],
+    kind: AnimKind.numberLine,
+    answer: ex.answer,
+  );
+}
+
+/// A number between two fractions as bars: the middle fraction
+/// sits between the other two.
+AnimatedExample _barsBetween(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  if (fr.length < 2) return _linesAnimation(ex);
+  final a = fr[0];
+  final b = fr[1];
+  final ans = _fractions(ex.answer);
+  if (ans.isEmpty) return _linesAnimation(ex);
+  final mid = ans[0];
+  final bars = [
+    BarSpec(segments: a.$2, shaded: a.$1, label: '${a.$1}/${a.$2}'),
+    BarSpec(
+      segments: mid.$2,
+      shaded: mid.$1,
+      label: '${mid.$1}/${mid.$2}',
+      highlighted: true,
+    ),
+    BarSpec(segments: b.$2, shaded: b.$1, label: '${b.$1}/${b.$2}'),
+  ];
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: BarsVisual(bars: [bars[0], bars[2]]),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: BarsVisual(bars: bars),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: BarsVisual(bars: bars, resultLabel: ex.answer),
+      ),
+    ],
+    kind: AnimKind.bars,
+    answer: ex.answer,
+  );
+}
+
+/// Common equivalents by checking: multiply the decimal by the
+/// bottom and see if it matches the top.
+AnimatedExample _linesCheckMultiply(MathExercise ex) {
+  final fr = _fractions(ex.question);
+  if (fr.isEmpty) return _linesAnimation(ex);
+  final n = fr[0].$1;
+  final d = fr[0].$2;
+  final dec = ex.answerValue;
+  final lines = [
+    'Try ${ex.answer}: ${ex.answer} × $d = ${fmtNum(dec * d)}.',
+    'That matches the top of $n/$d.',
+    '$n/$d = ${ex.answer}.',
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+// -----------------------------------------------------------------
+// Second methods: multiplication and division
+// -----------------------------------------------------------------
+
+/// Multiplication as an area model: a rectangle with the two
+/// numbers as its sides, filled one row at a time.
+AnimatedExample _gridAreaModel(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '×') return _linesAnimation(ex);
+  final a = parsed.a.toInt();
+  final b = parsed.b.toInt();
+  if (a * b > 200 || a > 30 || b > 30) return _linesAnimation(ex);
+  final rows = b;
+  final cols = a;
+  final cellSize = cols > 10 ? 12.0 : 24.0;
+  final frames = <AnimFrame>[];
+  for (var r = 0; r <= rows; r++) {
+    final cells = [
+      for (var row = 0; row < rows; row++)
+        [
+          for (var col = 0; col < cols; col++)
+            row < r ? GridCellState.highlight : GridCellState.empty,
+        ],
+    ];
+    frames.add(
+      AnimFrame(
+        caption: r == 0
+            ? ex.steps.first
+            : r == rows
+                ? ex.steps.last
+                : 'Row ${r + 1}: ${cols * r} squares so far.',
+        visual: GridVisual(
+          rows: rows,
+          cols: cols,
+          cells: cells,
+          colLabel: '$a across',
+          rowLabel: '$b down',
+          cellSize: cellSize,
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.grid, answer: ex.answer);
+}
+
+/// Long division the way it looks on paper: the quotient on
+/// top, one digit at a time, with each subtraction shown
+/// underneath.
+AnimatedExample _columnLongDiv(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '÷') return _linesAnimation(ex);
+  final dividend = parsed.a.toInt();
+  final divisor = parsed.b.toInt();
+  if (divisor <= 0 || dividend <= 0) return _linesAnimation(ex);
+  final digits = dividend.toString().split('').map(int.parse).toList();
+  final prefix = '$divisor)';
+  final width = prefix.length + digits.length;
+  final qDigits = <String>[];
+  final hasDigit = <bool>[];
+  final stepInfo = <({int partial, int q, int product, int remainder})>[];
+  var partial = 0;
+  var started = false;
+  for (final d in digits) {
+    partial = partial * 10 + d;
+    if (!started && partial < divisor) {
+      qDigits.add(' ');
+      hasDigit.add(false);
+      stepInfo.add((partial: partial, q: 0, product: 0, remainder: partial));
+      continue;
+    }
+    started = true;
+    final q = partial ~/ divisor;
+    final product = q * divisor;
+    final remainder = partial - product;
+    qDigits.add('$q');
+    hasDigit.add(true);
+    stepInfo.add((partial: partial, q: q, product: product, remainder: remainder));
+    partial = remainder;
+  }
+  if (!hasDigit.any((d) => d)) return _linesAnimation(ex);
+  String quotientRow(int revealed) {
+    final chars = List.filled(width, ' ');
+    for (var i = 0; i < revealed && i < qDigits.length; i++) {
+      chars[prefix.length + i] = qDigits[i];
+    }
+    return chars.join();
+  }
+
+  String rightAt(String text, int endCol) {
+    final chars = List.filled(width, ' ');
+    final start = endCol - text.length + 1;
+    for (var i = 0; i < text.length; i++) {
+      if (start + i >= 0 && start + i < width) {
+        chars[start + i] = text[i];
+      }
+    }
+    return chars.join();
+  }
+
+  final frames = <AnimFrame>[];
+  frames.add(
+    AnimFrame(
+      caption: 'Write $dividend under the bracket and $divisor outside.',
+      visual: ColumnVisual(
+        rows: [_cells(quotientRow(0)), _cells('$prefix$dividend')],
+      ),
+    ),
+  );
+  final rows = <String>[quotientRow(0), '$prefix$dividend'];
+  final underlines = <int>[];
+  for (var i = 0; i < stepInfo.length; i++) {
+    if (!hasDigit[i]) continue;
+    final info = stepInfo[i];
+    rows[0] = quotientRow(i + 1);
+    final endCol = prefix.length + i;
+    rows.add(rightAt('$minus${info.product}', endCol));
+    underlines.add(rows.length - 1);
+    frames.add(
+      AnimFrame(
+        caption:
+            '$divisor goes into ${info.partial} ${info.q} ${info.q == 1 ? 'time' : 'times'}. ${info.q} × $divisor = ${info.product}.',
+        visual: ColumnVisual(
+          rows: [for (final r in rows) _cells(r)],
+          underlineRows: List.of(underlines),
+        ),
+      ),
+    );
+    rows.add(rightAt('${info.remainder}', endCol));
+    final isLast = i == stepInfo.length - 1;
+    frames.add(
+      AnimFrame(
+        caption: isLast
+            ? ex.steps.last
+            : '${info.partial} $minus ${info.product} = ${info.remainder}. Bring down the ${digits[i + 1]}.',
+        visual: ColumnVisual(
+          rows: [for (final r in rows) _cells(r)],
+          underlineRows: List.of(underlines),
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.column, answer: ex.answer);
+}
+
+/// Multiplying a decimal as jumps on a number line: jump by
+/// the decimal once for each whole number.
+AnimatedExample _lineMultDecimal(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '×') return _linesAnimation(ex);
+  final a = parsed.a;
+  if (a < 0) return _linesAnimation(ex);
+  final b = parsed.b.toInt();
+  final total = a * b;
+  final frames = <AnimFrame>[];
+  for (var i = 0; i <= b; i++) {
+    final value = a * i;
+    frames.add(
+      AnimFrame(
+        caption: i == 0
+            ? ex.steps.first
+            : i == b
+                ? ex.steps.last
+                : 'Jump $i of $b: ${fmtNum(value)}.',
+        visual: NumberLineVisual(
+          min: -a * 0.2,
+          max: total + a * 0.2,
+          points: [
+            for (var j = 0; j <= i; j++)
+              LinePoint(
+                value: a * j,
+                label: fmtNum(a * j),
+                highlighted: j == i && i > 0,
+              ),
+          ],
+          arrowFrom: i > 0 ? a * (i - 1) : null,
+          arrowTo: i > 0 ? value : null,
+          arrowLabel: i > 0 ? '+${fmtNum(a)}' : null,
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.numberLine, answer: ex.answer);
+}
+
+/// Dividing a decimal by sharing it into equal jumps on a
+/// number line.
+AnimatedExample _lineShareDecimal(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '÷') return _linesAnimation(ex);
+  final a = parsed.a;
+  if (a < 0) return _linesAnimation(ex);
+  final b = parsed.b.toInt();
+  final share = a / b;
+  final frames = <AnimFrame>[];
+  for (var i = 0; i <= b; i++) {
+    final value = share * i;
+    frames.add(
+      AnimFrame(
+        caption: i == 0
+            ? ex.steps.first
+            : i == b
+                ? ex.steps.last
+                : 'Jump $i of $b: ${fmtNum(value)}.',
+        visual: NumberLineVisual(
+          min: -share * 0.2,
+          max: a + share * 0.2,
+          points: [
+            for (var j = 0; j <= i; j++)
+              LinePoint(
+                value: share * j,
+                label: fmtNum(share * j),
+                highlighted: j == i && i > 0,
+              ),
+          ],
+          arrowFrom: i > 0 ? share * (i - 1) : null,
+          arrowTo: i > 0 ? value : null,
+          arrowLabel: i > 0 ? '+${fmtNum(share)}' : null,
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.numberLine, answer: ex.answer);
+}
+
+// -----------------------------------------------------------------
+// Second methods: integers
+// -----------------------------------------------------------------
+
+/// Adding integers with counters: plus chips and minus chips,
+/// pairs cancel, and what is left is the answer.
+AnimatedExample _tilesIntegerChips(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null) return _linesAnimation(ex);
+  final a = parsed.a.toInt();
+  final b = parsed.b.toInt();
+  final b2 = parsed.op == '−' ? -b : b;
+  if (a == 0 || b2 == 0) return _linesAnimation(ex);
+  final posA = a > 0 ? a : 0;
+  final negA = a < 0 ? -a : 0;
+  final posB = b2 > 0 ? b2 : 0;
+  final negB = b2 < 0 ? -b2 : 0;
+  final totalPos = posA + posB;
+  final totalNeg = negA + negB;
+  if (totalPos + totalNeg > 24) return _linesAnimation(ex);
+  final pairs = totalPos < totalNeg ? totalPos : totalNeg;
+  final result = a + b2;
+  String chipsText(int value) {
+    if (value > 0) return '$value plus chips';
+    return '${-value} minus chips';
+  }
+
+  List<List<TileSpec>> chipRows(int crossPairs, bool highlightRest) {
+    var crossedPosLeft = crossPairs;
+    var crossedNegLeft = crossPairs;
+    List<TileSpec> row(int pos, int neg) {
+      final tiles = <TileSpec>[];
+      for (var i = 0; i < pos; i++) {
+        final crossed = crossedPosLeft > 0;
+        if (crossed) crossedPosLeft--;
+        tiles.add(
+          TileSpec(
+            '+',
+            crossed
+                ? TileState.crossed
+                : highlightRest
+                    ? TileState.highlight
+                    : TileState.normal,
+          ),
+        );
+      }
+      for (var i = 0; i < neg; i++) {
+        final crossed = crossedNegLeft > 0;
+        if (crossed) crossedNegLeft--;
+        tiles.add(
+          TileSpec(
+            minus,
+            crossed
+                ? TileState.crossed
+                : highlightRest
+                    ? TileState.highlight
+                    : TileState.normal,
+          ),
+        );
+      }
+      return tiles;
+    }
+
+    return [row(posA, negA), row(posB, negB)];
+  }
+
+  final frames = <AnimFrame>[
+    AnimFrame(
+      caption: 'Start with ${chipsText(a)}.',
+      visual: TilesVisual(
+        rows: [chipRows(0, false).first],
+      ),
+    ),
+    AnimFrame(
+      caption: parsed.op == '−'
+          ? 'Taking away ${fmtNum(b.toDouble())} is the same as adding ${fmtNum(b2.toDouble())}.'
+          : 'Add ${chipsText(b2)}.',
+      visual: TilesVisual(rows: chipRows(0, false)),
+    ),
+    AnimFrame(
+      caption: pairs == 0
+          ? 'No pairs cancel.'
+          : pairs == 1
+              ? 'One pair cancels out.'
+              : '$pairs pairs cancel out.',
+      visual: TilesVisual(rows: chipRows(pairs, false)),
+    ),
+    AnimFrame(
+      caption: ex.steps.last,
+      visual: TilesVisual(
+        rows: chipRows(pairs, true),
+        runningTotal: result == 0
+            ? 'No chips are left, so the answer is ${ex.answer}'
+            : '${chipsText(result)} are left, so the answer is ${ex.answer}',
+      ),
+    ),
+  ];
+  return AnimatedExample(frames: frames, kind: AnimKind.tiles, answer: ex.answer);
+}
+
+/// Multiplying integers as groups of counters.
+AnimatedExample _dotsMultInteger(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '×') return _linesAnimation(ex);
+  final a = parsed.a.toInt();
+  final b = parsed.b.toInt();
+  if (b <= 0 || b > 12 || a.abs() > 12) return _linesAnimation(ex);
+  final perGroup = a.abs();
+  final frames = <AnimFrame>[
+    AnimFrame(
+      caption: ex.steps.first,
+      visual: DotsVisual(
+        groups: const [],
+        countLabel: '$b groups of ${fmtNum(a.toDouble())}',
+      ),
+    ),
+    for (var g = 1; g <= b; g++)
+      AnimFrame(
+        caption: g == b ? ex.steps.last : 'Group $g: ${fmtNum((g * a).toDouble())} so far.',
+        visual: DotsVisual(
+          groups: [
+            for (var i = 0; i < g; i++)
+              DotsGroup(
+                count: perGroup,
+                shaded: perGroup,
+                highlighted: i == g - 1,
+                label: fmtNum(a.toDouble()),
+              ),
+          ],
+          countLabel: '${g * a}',
+        ),
+      ),
+  ];
+  return AnimatedExample(frames: frames, kind: AnimKind.dots, answer: ex.answer);
+}
+
+/// Dividing integers by sharing counters into equal groups.
+AnimatedExample _dotsDivInteger(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '÷') return _linesAnimation(ex);
+  final a = parsed.a.toInt();
+  final b = parsed.b.toInt();
+  if (b <= 0 || b > 12 || a % b != 0) return _linesAnimation(ex);
+  final perGroup = a.abs() ~/ b;
+  final each = a ~/ b;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: DotsVisual(
+          groups: const [],
+          countLabel: '${fmtNum(a.toDouble())} shared into $b groups',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: DotsVisual(
+          groups: [
+            for (var i = 0; i < b; i++)
+              DotsGroup(
+                count: perGroup,
+                shaded: perGroup,
+                label: fmtNum(each.toDouble()),
+              ),
+          ],
+          countLabel: 'Each group has ${fmtNum(each.toDouble())}',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: DotsVisual(
+          groups: [
+            for (var i = 0; i < b; i++)
+              DotsGroup(
+                count: perGroup,
+                shaded: perGroup,
+                highlighted: true,
+                label: fmtNum(each.toDouble()),
+              ),
+          ],
+          countLabel: ex.answer,
+        ),
+      ),
+    ],
+    kind: AnimKind.dots,
+    answer: ex.answer,
+  );
+}
+
+// -----------------------------------------------------------------
+// Second methods: comparing, rounding and place value
+// -----------------------------------------------------------------
+
+/// Comparing whole numbers with place value tiles: the two
+/// largest numbers are lined up and the first digit that differs
+/// is highlighted.
+AnimatedExample _tilesCompareWhole(MathExercise ex) {
+  final nums = _commaNumbers(ex.question);
+  if (nums.length < 2) return _linesAnimation(ex);
+  final sorted = [...nums]..sort((a, b) => b.compareTo(a));
+  final first = sorted[0].toInt();
+  final second = sorted[1].toInt();
+  final s1 = first.toString();
+  final s2 = second.toString();
+  var diff = 0;
+  while (diff < s1.length && diff < s2.length && s1[diff] == s2[diff]) {
+    diff++;
+  }
+  if (diff >= s1.length || diff >= s2.length) return _linesAnimation(ex);
+  List<TileSpec> row(String s, bool highlight) {
+    return [
+      for (var i = 0; i < s.length; i++)
+        TileSpec(
+          s[i],
+          highlight && i == diff ? TileState.highlight : TileState.normal,
+        ),
+    ];
+  }
+
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: TilesVisual(rows: [row(s1, false), row(s2, false)]),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: TilesVisual(rows: [row(s1, true), row(s2, true)]),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: TilesVisual(
+          rows: [row(s1, true), row(s2, true)],
+          runningTotal: '${fmtInt(first)} is the largest',
+        ),
+      ),
+    ],
+    kind: AnimKind.tiles,
+    answer: ex.answer,
+  );
+}
+
+/// Comparing decimals with place value tiles: the two largest
+/// decimals are lined up and the first digit that differs is
+/// highlighted.
+AnimatedExample _tilesCompareDecimals(MathExercise ex) {
+  final nums = _commaNumbers(ex.question);
+  if (nums.length < 2) return _linesAnimation(ex);
+  final sorted = [...nums]..sort((a, b) => b.compareTo(a));
+  final first = fmtNum(sorted[0]);
+  final second = fmtNum(sorted[1]);
+  final fracLen = [
+    first.contains('.') ? first.split('.')[1].length : 0,
+    second.contains('.') ? second.split('.')[1].length : 0,
+  ].reduce((a, b) => a > b ? a : b);
+  String align(String text) {
+    final parts = text.split('.');
+    final frac = (parts.length > 1 ? parts[1] : '').padRight(fracLen, '0');
+    return '${parts[0]}.$frac';
+  }
+
+  final s1 = align(first);
+  final s2 = align(second);
+  var diff = 0;
+  while (diff < s1.length && diff < s2.length && s1[diff] == s2[diff]) {
+    diff++;
+  }
+  if (diff >= s1.length) return _linesAnimation(ex);
+  List<TileSpec> row(String s, bool highlight) {
+    return [
+      for (var i = 0; i < s.length; i++)
+        TileSpec(
+          s[i],
+          highlight && i == diff ? TileState.highlight : TileState.normal,
+        ),
+    ];
+  }
+
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: TilesVisual(rows: [row(s1, false), row(s2, false)]),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: TilesVisual(rows: [row(s1, true), row(s2, true)]),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: TilesVisual(
+          rows: [row(s1, true), row(s2, true)],
+          runningTotal: '$first is the largest',
+        ),
+      ),
+    ],
+    kind: AnimKind.tiles,
+    answer: ex.answer,
+  );
+}
+
+/// Rounding with place value tiles: the digit that decides is
+/// highlighted.
+AnimatedExample _tilesRound(MathExercise ex) {
+  final m = RegExp(
+    r'Round ([−\-]?[0-9]+(\.[0-9]+)?) to the nearest (tenth|whole number)',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final text = m.group(1)!.replaceAll(minus, '-');
+  final place = m.group(3)!;
+  final dotIndex = text.indexOf('.');
+  if (dotIndex < 0) return _linesAnimation(ex);
+  final wholeDigits = dotIndex;
+  final targetPlaces = place == 'tenth' ? 1 : 0;
+  final examinedIndex = wholeDigits + targetPlaces;
+  final digits = text.replaceAll('.', '').split('');
+  if (examinedIndex >= digits.length) return _linesAnimation(ex);
+  final digit = int.parse(digits[examinedIndex]);
+  final roundsUp = digit >= 5;
+  final highlightPos = examinedIndex + 1;
+  List<TileSpec> row(bool highlight) {
+    return [
+      for (var i = 0; i < text.length; i++)
+        TileSpec(
+          text[i],
+          highlight && i == highlightPos
+              ? TileState.highlight
+              : TileState.normal,
+        ),
+    ];
+  }
+
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: TilesVisual(rows: [row(false)]),
+      ),
+      AnimFrame(
+        caption: roundsUp
+            ? 'The digit is $digit. 5 or more, so round up.'
+            : 'The digit is $digit. Less than 5, so round down.',
+        visual: TilesVisual(rows: [row(true)]),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: TilesVisual(
+          rows: [row(true)],
+          runningTotal: 'Rounds to ${ex.answer}',
+        ),
+      ),
+    ],
+    kind: AnimKind.tiles,
+    answer: ex.answer,
+  );
+}
+
+/// Place value as expanded form: write the number as a sum of
+/// its parts.
+AnimatedExample _linesExpandedForm(MathExercise ex) {
+  final nums = _commaNumbers(ex.question);
+  if (nums.isEmpty) return _linesAnimation(ex);
+  final value = nums.last.toInt();
+  final text = fmtInt(value);
+  final digits = value.toString().split('');
+  final parts = <String>[];
+  for (var i = 0; i < digits.length; i++) {
+    final d = int.parse(digits[i]);
+    if (d == 0) continue;
+    final place = digits.length - 1 - i;
+    parts.add(fmtInt(d * _pow10(place)));
+  }
+  if (parts.isEmpty) return _linesAnimation(ex);
+  final lines = [
+    '$text = ${parts.join(' + ')}.',
+    ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Multiplying or dividing by 0.1 as a decimal point shift.
+AnimatedExample _tilesShiftDecimal(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null) return _linesAnimation(ex);
+  final a = parsed.a;
+  final op = parsed.op;
+  if (parsed.b != 0.1) return _linesAnimation(ex);
+  final digits = a.toInt().toString().split('');
+  List<TileSpec> tiles(List<String> chars, {int highlight = -1}) {
+    return [
+      for (var i = 0; i < chars.length; i++)
+        TileSpec(
+          chars[i],
+          i == highlight ? TileState.highlight : TileState.normal,
+        ),
+    ];
+  }
+
+  if (op == '×') {
+    List<String> shifted;
+    if (digits.length > 1) {
+      shifted = [...digits]..insert(digits.length - 1, '.');
+    } else {
+      shifted = ['0', '.', digits[0]];
+    }
+    return AnimatedExample(
+      frames: [
+        AnimFrame(
+          caption: ex.steps.first,
+          visual: TilesVisual(rows: [tiles(digits)]),
+        ),
+        AnimFrame(
+          caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+          visual: TilesVisual(
+            rows: [tiles(shifted, highlight: digits.length - 1)],
+            runningTotal: '${fmtNum(a)} × 0.1 = ${ex.answer}',
+          ),
+        ),
+        AnimFrame(
+          caption: ex.steps.last,
+          visual: TilesVisual(
+            rows: [tiles(shifted)],
+            runningTotal: '${fmtNum(a)} × 0.1 = ${ex.answer}',
+          ),
+        ),
+      ],
+      kind: AnimKind.tiles,
+      answer: ex.answer,
+    );
+  }
+  if (op != '÷') return _linesAnimation(ex);
+  final shifted = [...digits, '0'];
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: TilesVisual(rows: [tiles(digits)]),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: TilesVisual(
+          rows: [tiles(shifted, highlight: shifted.length - 1)],
+          runningTotal: '${fmtNum(a)} ÷ 0.1 = ${ex.answer}',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: TilesVisual(
+          rows: [tiles(shifted)],
+          runningTotal: '${fmtNum(a)} ÷ 0.1 = ${ex.answer}',
+        ),
+      ),
+    ],
+    kind: AnimKind.tiles,
+    answer: ex.answer,
+  );
+}
+
+/// Dividing by 10 as a place value shift: the digits move one
+/// place to the right.
+AnimatedExample _linesDivideBy10(MathExercise ex) {
+  final m = RegExp(r'1/10 of (\d+)').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final value = int.parse(m.group(1)!);
+  final answer = value ~/ 10;
+  final lines = [
+    'Dividing by 10 moves the digits one place to the right.',
+    '$value becomes $answer.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+// -----------------------------------------------------------------
+// Second methods: algebra
+// -----------------------------------------------------------------
+
+/// Evaluating an expression by working out each part first:
+/// each part becomes a tile, then the tiles are replaced by
+/// their values.
+AnimatedExample _tilesSubstitute(MathExercise ex) {
+  final expr = ex.steps.first.split(': ').last.replaceAll(
+    RegExp(r'\.$'),
+    '',
+  );
+  final tokens = expr.split(RegExp(r' \+ | − '));
+  final opMatches = RegExp(r' \+ | − ')
+      .allMatches(expr)
+      .map((m) => m.group(0)!.trim())
+      .toList();
+  if (tokens.length < 2 || opMatches.length != tokens.length - 1) {
+    return _linesAnimation(ex);
+  }
+  double evalTerm(String term) {
+    final t = term.trim();
+    if (t.contains('×')) {
+      final p = t.split('×');
+      return double.parse(p[0].trim()) * double.parse(p[1].trim());
+    }
+    if (t.contains('÷')) {
+      final p = t.split('÷');
+      return double.parse(p[0].trim()) / double.parse(p[1].trim());
+    }
+    return double.parse(t);
+  }
+
+  final values = tokens.map(evalTerm).toList();
+  List<TileSpec> tiles(List<String> labels, {int highlight = -1}) {
+    return [
+      for (var i = 0; i < labels.length; i++)
+        TileSpec(
+          labels[i],
+          i == highlight ? TileState.highlight : TileState.normal,
+        ),
+    ];
+  }
+
+  final termTiles = <String>[tokens[0].trim()];
+  for (var i = 1; i < tokens.length; i++) {
+    termTiles.add('${opMatches[i - 1]} ${tokens[i].trim()}');
+  }
+  final valueTiles = <String>[fmtNum(values[0])];
+  for (var i = 1; i < values.length; i++) {
+    valueTiles.add('${opMatches[i - 1]} ${fmtNum(values[i])}');
+  }
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: TilesVisual(rows: [tiles(termTiles)]),
+      ),
+      AnimFrame(
+        caption: 'Work out each part first.',
+        visual: TilesVisual(rows: [tiles(valueTiles, highlight: 1)]),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: TilesVisual(
+          rows: [tiles(valueTiles, highlight: 1)],
+          runningTotal: 'The value is ${ex.answer}',
+        ),
+      ),
+    ],
+    kind: AnimKind.tiles,
+    answer: ex.answer,
+  );
+}
+
+/// Combining like terms by grouping the tiles with the same
+/// letter.
+AnimatedExample _tilesLikeTerms(MathExercise ex) {
+  final terms = <({int coef, String letter})>[];
+  for (final m in RegExp(r'(\d+)([a-z])').allMatches(ex.question)) {
+    terms.add((coef: int.parse(m.group(1)!), letter: m.group(2)!));
+  }
+  if (terms.length < 2) return _linesAnimation(ex);
+  final order = <String>[];
+  final sums = <String, int>{};
+  for (final t in terms) {
+    sums[t.letter] = (sums[t.letter] ?? 0) + t.coef;
+    if (!order.contains(t.letter)) order.add(t.letter);
+  }
+  String? grouped;
+  for (final letter in order) {
+    if (terms.where((t) => t.letter == letter).length > 1) {
+      grouped = letter;
+      break;
+    }
+  }
+  if (grouped == null) return _linesAnimation(ex);
+  final groupedTerms = terms.where((t) => t.letter == grouped).toList();
+  final groupCaption =
+      '${groupedTerms.map((t) => '${t.coef}$grouped').join(' + ')} = ${sums[grouped]}$grouped.';
+  List<TileSpec> tiles(List<String> labels, {String? highlightLetter}) {
+    return [
+      for (final label in labels)
+        TileSpec(
+          label,
+          highlightLetter != null && label.endsWith(highlightLetter)
+              ? TileState.highlight
+              : TileState.normal,
+        ),
+    ];
+  }
+
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: TilesVisual(
+          rows: [
+            tiles([
+              for (final t in terms) '${t.coef}${t.letter}',
+            ]),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: groupCaption,
+        visual: TilesVisual(
+          rows: [
+            tiles(
+              [for (final t in terms) '${t.coef}${t.letter}'],
+              highlightLetter: grouped,
+            ),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: TilesVisual(
+          rows: [
+            tiles([
+              for (final letter in order) '${sums[letter]}$letter',
+            ]),
+          ],
+          runningTotal: ex.answer,
+        ),
+      ),
+    ],
+    kind: AnimKind.tiles,
+    answer: ex.answer,
+  );
+}
+
+/// Order of operations with tiles: the multiplication is one
+/// tile, worked out first.
+AnimatedExample _tilesOrderOfOps(MathExercise ex) {
+  final m = RegExp(
+    r'What is ([0-9]+) \+ ([0-9]+) × ([0-9]+)\?',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final a = int.parse(m.group(1)!);
+  final b = int.parse(m.group(2)!);
+  final c = int.parse(m.group(3)!);
+  final product = b * c;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: TilesVisual(
+          rows: [
+            [TileSpec('$a'), TileSpec('$b × $c')],
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: TilesVisual(
+          rows: [
+            [TileSpec('$a'), TileSpec('$product', TileState.highlight)],
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: TilesVisual(
+          rows: [
+            [TileSpec('${a + product}', TileState.highlight)],
+          ],
+          runningTotal: '$a + $product = ${a + product}',
+        ),
+      ),
+    ],
+    kind: AnimKind.tiles,
+    answer: ex.answer,
+  );
+}
+
+/// One step equations on a number line: start at the answer
+/// side and jump back by what was added.
+AnimatedExample _lineEquation(MathExercise ex) {
+  final m = RegExp(
+    r'x ([+−]) ([0-9]+) = ([0-9]+)',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final op = m.group(1)!;
+  final b = int.parse(m.group(2)!);
+  final c = int.parse(m.group(3)!);
+  final target = op == '+' ? c - b : c + b;
+  final lo = [c, target, 0].reduce((x, y) => x < y ? x : y);
+  final hi = [c, target, 0].reduce((x, y) => x > y ? x : y);
+  final pad = (hi - lo) * 0.2 + 1;
+  final min = lo - pad;
+  final max = hi + pad;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: min,
+          max: max,
+          points: [LinePoint(value: c.toDouble(), label: '$c')],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: NumberLineVisual(
+          min: min,
+          max: max,
+          points: [
+            LinePoint(value: c.toDouble(), label: '$c', dim: true),
+            LinePoint(
+              value: target.toDouble(),
+              label: 'x = $target',
+              highlighted: true,
+            ),
+          ],
+          arrowFrom: c.toDouble(),
+          arrowTo: target.toDouble(),
+          arrowLabel: op == '+' ? '$minus$b' : '+$b',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: NumberLineVisual(
+          min: min,
+          max: max,
+          points: [
+            LinePoint(value: c.toDouble(), label: '$c', dim: true),
+            LinePoint(
+              value: target.toDouble(),
+              label: 'x = $target',
+              highlighted: true,
+            ),
+          ],
+          arrowFrom: c.toDouble(),
+          arrowTo: target.toDouble(),
+          arrowLabel: op == '+' ? '$minus$b' : '+$b',
+        ),
+      ),
+    ],
+    kind: AnimKind.numberLine,
+    answer: ex.answer,
+  );
+}
+
+/// Two step equations by working backwards: undo the last step
+/// first.
+AnimatedExample _linesWorkBackwards(MathExercise ex) {
+  final m = RegExp(
+    r'([0-9]+)x ([+−]) ([0-9]+) = ([0-9]+)',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final a = int.parse(m.group(1)!);
+  final op = m.group(2)!;
+  final b = int.parse(m.group(3)!);
+  final c = int.parse(m.group(4)!);
+  final afterFirst = op == '+' ? c - b : c + b;
+  final x = afterFirst ~/ a;
+  final lines = [
+    'Work backwards from $c.',
+    op == '+'
+        ? 'Undo +$b: $c $minus $b = $afterFirst.'
+        : 'Undo $minus$b: $c + $b = $afterFirst.',
+    'Undo ×$a: $afterFirst ÷ $a = $x.',
+    'x = $x.',
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Equations with x on both sides, solved the other way round:
+/// take the plain number off first, then the x terms.
+AnimatedExample _linesBothSidesAlt(MathExercise ex) {
+  final m = RegExp(
+    r'([0-9]+)x ([+−]) ([0-9]+) = ([0-9]+)x ([+−]) ([0-9]+)',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final a = int.parse(m.group(1)!);
+  final b = _signed(m.group(2)!, int.parse(m.group(3)!));
+  final c = int.parse(m.group(4)!);
+  final d = _signed(m.group(5)!, int.parse(m.group(6)!));
+  final const2 = d - b;
+  final coefDiff = a - c;
+  String term(int coef) {
+    if (coef == 1) return 'x';
+    if (coef == -1) return '${minus}x';
+    return '${fmtNum(coef.toDouble())}x';
+  }
+
+  String signed(int v) {
+    if (v >= 0) return '+ ${fmtNum(v.toDouble())}';
+    return '$minus ${fmtNum(v.abs().toDouble())}';
+  }
+
+  final lines = [
+    'Take ${fmtNum(b.abs().toDouble())} from both sides: ${term(a)} = ${term(c)} ${signed(const2)}.',
+    'Take ${term(c)} from both sides: ${term(coefDiff)} = ${fmtNum(const2.toDouble())}.',
+    'x = ${ex.answer}.',
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// A number pattern plotted on a number line: the terms appear
+/// one at a time, and the next term is highlighted.
+AnimatedExample _lineSequence(
+  MathExercise ex, {
+  required List<double> values,
+  required List<String> labels,
+  required int highlight,
+  required String step,
+  bool arrowOnLast = true,
+}) {
+  final min = values.reduce((a, b) => a < b ? a : b);
+  final max = values.reduce((a, b) => a > b ? a : b);
+  final span = (max - min).abs();
+  final pad = span * 0.1 + 1;
+  final frames = <AnimFrame>[];
+  for (var i = 0; i < values.length; i++) {
+    final isLast = i == values.length - 1;
+    frames.add(
+      AnimFrame(
+        caption: i == 0
+            ? ex.steps.first
+            : isLast
+                ? ex.steps.last
+                : 'Each term goes up by $step.',
+        visual: NumberLineVisual(
+          min: min - pad,
+          max: max + pad,
+          points: [
+            for (var j = 0; j <= i; j++)
+              LinePoint(
+                value: values[j],
+                label: labels[j],
+                highlighted: j == i && i == highlight,
+                dim: j < i,
+              ),
+          ],
+          arrowFrom: i > 0 && !(isLast && !arrowOnLast) ? values[i - 1] : null,
+          arrowTo: i > 0 && !(isLast && !arrowOnLast) ? values[i] : null,
+          arrowLabel: i > 0 && !(isLast && !arrowOnLast) ? '+$step' : null,
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.numberLine, answer: ex.answer);
+}
+
+/// Inequalities on a number line: the number that works is
+/// marked, and the first number that does not work is marked too.
+AnimatedExample _lineInequality(MathExercise ex) {
+  final work = ex.answerValue.toInt();
+  final fail = work + 1;
+  final lo = work - 2;
+  final hi = fail + 2;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: lo.toDouble(),
+          max: hi.toDouble(),
+          points: [
+            LinePoint(value: work.toDouble(), label: '$work'),
+            LinePoint(value: fail.toDouble(), label: '$fail'),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: NumberLineVisual(
+          min: lo.toDouble(),
+          max: hi.toDouble(),
+          points: [
+            LinePoint(
+              value: work.toDouble(),
+              label: '$work',
+              highlighted: true,
+            ),
+            LinePoint(value: fail.toDouble(), label: '$fail', dim: true),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: NumberLineVisual(
+          min: lo.toDouble(),
+          max: hi.toDouble(),
+          points: [
+            LinePoint(
+              value: work.toDouble(),
+              label: '$work',
+              highlighted: true,
+            ),
+            LinePoint(value: fail.toDouble(), label: '$fail', dim: true),
+          ],
+        ),
+      ),
+    ],
+    kind: AnimKind.numberLine,
+    answer: ex.answer,
+  );
+}
+
+// -----------------------------------------------------------------
+// Second methods: ratios, rates and money
+// -----------------------------------------------------------------
+
+/// Ratios by cross multiplying: match the ratio to the known
+/// number of boys.
+AnimatedExample _linesCrossMultiplyRatio(MathExercise ex) {
+  final ratio = RegExp(r'(\d+):(\d+)').firstMatch(ex.question);
+  final known = RegExp(r'There are (\d+) boys').firstMatch(ex.question);
+  if (ratio == null || known == null) return _linesAnimation(ex);
+  final a = int.parse(ratio.group(1)!);
+  final b = int.parse(ratio.group(2)!);
+  final knownBoys = int.parse(known.group(1)!);
+  final girls = knownBoys * b ~/ a;
+  final lines = [
+    '$a boys is to $b girls as $knownBoys boys is to ? girls.',
+    '$a × ? = $b × $knownBoys = ${b * knownBoys}.',
+    '? = ${b * knownBoys} ÷ $a = $girls.',
+    'There are $girls girls.',
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// A proportional relationship as a bar: one bar split into
+/// equal parts, each part worth the same.
+AnimatedExample _barsProportional(MathExercise ex) {
+  final m = RegExp(
+    r'(\d+) kg of apples costs \$(\d+)\. How much do (\d+) kg cost\?',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final a = int.parse(m.group(1)!);
+  final cost = int.parse(m.group(2)!);
+  final b = int.parse(m.group(3)!);
+  final unit = cost ~/ a;
+  final total = unit * b;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: BarsVisual(
+          bars: [
+            BarSpec(segments: b, shaded: a, label: '$a kg is \$$cost'),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: 'Each part is worth \$$unit.',
+        visual: BarsVisual(
+          bars: [
+            BarSpec(
+              segments: b,
+              shaded: a,
+              label: '1 kg is \$$unit',
+              highlighted: true,
+            ),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: BarsVisual(
+          bars: [
+            BarSpec(
+              segments: b,
+              shaded: b,
+              label: '$b kg is \$$total',
+              highlighted: true,
+            ),
+          ],
+          resultLabel: ex.answer,
+        ),
+      ),
+    ],
+    kind: AnimKind.bars,
+    answer: ex.answer,
+  );
+}
+
+/// Tax as a percent built up from 10% and the rest.
+AnimatedExample _linesPercentBuild(MathExercise ex) {
+  final m = RegExp(
+    r'A toy costs \$(\d+)\. Tax is (\d+)%\.',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final price = int.parse(m.group(1)!);
+  final rate = int.parse(m.group(2)!);
+  final tens = rate ~/ 10 * 10;
+  final ones = rate % 10;
+  final tenPart = price * tens ~/ 100;
+  final onePart = price * ones / 100;
+  final total = price * rate / 100;
+  final lines = <String>[
+    '$tens% of \$$price is \$${fmtNum(tenPart.toDouble())}.',
+    if (ones > 0) '$ones% of \$$price is \$${fmtNum(onePart)}.',
+    '\$${fmtNum(tenPart.toDouble())} + \$${fmtNum(onePart)} = \$${fmtNum(total)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Unit rates as two bars: each pack split into the number of
+/// pens, so the cost of one pen shows.
+AnimatedExample _barsUnitRates(MathExercise ex) {
+  final m = RegExp(
+    r'Pack A: (\d+) pens for \$(\d+)\. Pack B: (\d+) pens for \$(\d+)',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final aCount = int.parse(m.group(1)!);
+  final aCost = int.parse(m.group(2)!);
+  final bCount = int.parse(m.group(3)!);
+  final bCost = int.parse(m.group(4)!);
+  final aUnit = aCost / aCount;
+  final bUnit = bCost / bCount;
+  final cheaperB = bUnit < aUnit;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: BarsVisual(
+          bars: [
+            BarSpec(
+              segments: aCount,
+              shaded: aCount,
+              label: 'Pack A: \$${fmtNum(aUnit)} each',
+            ),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: BarsVisual(
+          bars: [
+            BarSpec(
+              segments: aCount,
+              shaded: aCount,
+              label: 'Pack A: \$${fmtNum(aUnit)} each',
+            ),
+            BarSpec(
+              segments: bCount,
+              shaded: bCount,
+              label: 'Pack B: \$${fmtNum(bUnit)} each',
+            ),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: BarsVisual(
+          bars: [
+            BarSpec(
+              segments: aCount,
+              shaded: aCount,
+              label: 'Pack A: \$${fmtNum(aUnit)} each',
+              highlighted: !cheaperB,
+            ),
+            BarSpec(
+              segments: bCount,
+              shaded: bCount,
+              label: 'Pack B: \$${fmtNum(bUnit)} each',
+              highlighted: cheaperB,
+            ),
+          ],
+          resultLabel: ex.answer,
+        ),
+      ),
+    ],
+    kind: AnimKind.bars,
+    answer: ex.answer,
+  );
+}
+
+/// Best value by sharing the cost into equal groups, one group
+/// per pen.
+AnimatedExample _dotsBestValue(MathExercise ex) {
+  final m = RegExp(r'A pack of (\d+) pens costs \$(\d+)').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final count = int.parse(m.group(1)!);
+  final cost = int.parse(m.group(2)!);
+  final each = cost ~/ count;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: DotsVisual(
+          groups: const [],
+          countLabel: '\$$cost shared into $count groups',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: DotsVisual(
+          groups: [
+            for (var i = 0; i < count; i++)
+              DotsGroup(count: each, shaded: each, label: 'Pen ${i + 1}'),
+          ],
+          countLabel: 'Each pen costs \$$each',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: DotsVisual(
+          groups: [
+            for (var i = 0; i < count; i++)
+              DotsGroup(
+                count: each,
+                shaded: each,
+                highlighted: true,
+                label: 'Pen ${i + 1}',
+              ),
+          ],
+          countLabel: ex.answer,
+        ),
+      ),
+    ],
+    kind: AnimKind.dots,
+    answer: ex.answer,
+  );
+}
+
+/// A budget on a number line: start with what she had and jump
+/// back by each purchase.
+AnimatedExample _lineBudget(MathExercise ex) {
+  final amounts = _commaNumbers(ex.question);
+  if (amounts.length < 3) return _linesAnimation(ex);
+  final start = amounts[0];
+  final spend1 = amounts[1];
+  final spend2 = amounts[2];
+  final after1 = start - spend1;
+  final after2 = after1 - spend2;
+  final pad = start * 0.1 + 1;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: -pad,
+          max: start + pad,
+          points: [LinePoint(value: start, label: '\$${fmtNum(start)}')],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: -pad,
+          max: start + pad,
+          points: [
+            LinePoint(value: start, label: '\$${fmtNum(start)}', dim: true),
+            LinePoint(
+              value: after1,
+              label: '\$${fmtNum(after1)}',
+              highlighted: true,
+            ),
+          ],
+          arrowFrom: start,
+          arrowTo: after1,
+          arrowLabel: '$minus\$${fmtNum(spend1)}',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: NumberLineVisual(
+          min: -pad,
+          max: start + pad,
+          points: [
+            LinePoint(value: start, label: '\$${fmtNum(start)}', dim: true),
+            LinePoint(
+              value: after1,
+              label: '\$${fmtNum(after1)}',
+              dim: true,
+            ),
+            LinePoint(
+              value: after2,
+              label: '\$${fmtNum(after2)}',
+              highlighted: true,
+            ),
+          ],
+          arrowFrom: after1,
+          arrowTo: after2,
+          arrowLabel: '$minus\$${fmtNum(spend2)}',
+        ),
+      ),
+    ],
+    kind: AnimKind.numberLine,
+    answer: ex.answer,
+  );
+}
+
+/// Metric conversions as jumps on a number line: jump by the
+/// size of one unit at a time.
+AnimatedExample _lineConvert(MathExercise ex) {
+  final nums = _commaNumbers(ex.question);
+  if (nums.isEmpty) return _linesAnimation(ex);
+  final value = nums.first;
+  final target = ex.answerValue;
+  if (value == 0 || target == 0) return _linesAnimation(ex);
+  final factor = target / value;
+  if (factor <= 0) return _linesAnimation(ex);
+  final points = <double>[0];
+  var v = 0.0;
+  while (v + factor < target - 0.001) {
+    v += factor;
+    points.add(v);
+  }
+  points.add(target);
+  if (points.length > 12) return _linesAnimation(ex);
+  final frames = <AnimFrame>[];
+  for (var i = 0; i < points.length; i++) {
+    frames.add(
+      AnimFrame(
+        caption: i == 0
+            ? ex.steps.first
+            : i == points.length - 1
+                ? ex.steps.last
+                : 'Jump ${i + 1}: ${fmtNum(points[i])}.',
+        visual: NumberLineVisual(
+          min: -factor * 0.2,
+          max: target + factor * 0.2,
+          points: [
+            for (var j = 0; j <= i; j++)
+              LinePoint(
+                value: points[j],
+                label: fmtNum(points[j]),
+                highlighted: j == i && i > 0,
+              ),
+          ],
+          arrowFrom: i > 0 ? points[i - 1] : null,
+          arrowTo: i > 0 ? points[i] : null,
+          arrowLabel: i > 0 ? '+${fmtNum(factor)}' : null,
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.numberLine, answer: ex.answer);
+}
+
+/// Unit rates by simplifying the division first: divide the top
+/// and the bottom by the same number.
+AnimatedExample _linesSimplifyDivide(MathExercise ex) {
+  final nums = _commaNumbers(ex.question);
+  if (nums.length < 2) return _linesAnimation(ex);
+  final a = nums[0].toInt();
+  final b = nums[1].toInt();
+  if (b == 0) return _linesAnimation(ex);
+  final g = gcd(a, b);
+  final lines = [
+    '${fmtInt(a)} ÷ ${fmtInt(b)}.',
+    'Divide both by $g: ${a ~/ g} ÷ ${b ~/ g}.',
+    '${a ~/ g} ÷ ${b ~/ g} = ${a ~/ b}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Saving goals by halving: half the money and half the weeks,
+/// then divide.
+AnimatedExample _linesHalve(MathExercise ex) {
+  final m = RegExp(r'save \$(\d+) in (\d+) weeks').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final total = int.parse(m.group(1)!);
+  final weeks = int.parse(m.group(2)!);
+  if (total % 2 != 0 || weeks % 2 != 0) return _linesAnimation(ex);
+  final lines = [
+    'Half of \$$total is \$${total ~/ 2} and half of $weeks weeks is ${weeks ~/ 2} weeks.',
+    '\$${total ~/ 2} ÷ ${weeks ~/ 2} = \$${total ~/ weeks}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Interest by finding 1% first: divide by 100, then multiply
+/// by the rate.
+AnimatedExample _linesPerHundred(MathExercise ex) {
+  final m = RegExp(r'\$(\d+).*?(\d+)%').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final principal = int.parse(m.group(1)!);
+  final rate = int.parse(m.group(2)!);
+  final onePercent = principal / 100;
+  final interest = onePercent * rate;
+  final lines = [
+    '1% of \$$principal is \$${fmtNum(onePercent)}.',
+    '\$${fmtNum(onePercent)} × $rate = \$${fmtNum(interest)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Exchange rates by doubling: work out half the amount first,
+/// then double it.
+AnimatedExample _linesDoubleRate(MathExercise ex) {
+  final m = RegExp(r'(\d+) US dollars').firstMatch(ex.question);
+  final rateM = RegExp(r'= ([0-9.]+) Canadian').firstMatch(ex.question);
+  if (m == null || rateM == null) return _linesAnimation(ex);
+  final amount = int.parse(m.group(1)!);
+  final rate = double.parse(rateM.group(1)!);
+  if (amount % 2 != 0) return _linesAnimation(ex);
+  final half = amount ~/ 2;
+  final halfValue = half * rate;
+  final total = amount * rate;
+  final lines = [
+    '$half × $rate = \$${fmtNum(halfValue)}.',
+    '$amount is double $half, so \$${fmtNum(halfValue)} × 2 = \$${fmtNum(total)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Exchange rates the other way by guessing and checking:
+/// try the answer and see if it matches.
+AnimatedExample _linesGuessCheck(MathExercise ex) {
+  final rateM = RegExp(r'= ([0-9.]+) Canadian').firstMatch(ex.question);
+  if (rateM == null) return _linesAnimation(ex);
+  final rate = double.parse(rateM.group(1)!);
+  final answer = ex.answerValue;
+  final check = answer * rate;
+  final canadian = _commaNumbers(ex.question).last;
+  final lines = [
+    'Try \$${fmtNum(answer)}: ${fmtNum(answer)} × $rate = ${fmtNum(check)}.',
+    'That matches \$${fmtNum(canadian)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// A savings budget by totals: work out what she earns and
+/// spends in all, then subtract.
+AnimatedExample _linesTotalsRoute(MathExercise ex) {
+  final m = RegExp(
+    r'earns \$(\d+) a week\. She spends \$(\d+).*?(\d+) weeks',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final earn = int.parse(m.group(1)!);
+  final spend = int.parse(m.group(2)!);
+  final weeks = int.parse(m.group(3)!);
+  final earned = earn * weeks;
+  final spent = spend * weeks;
+  final saved = earned - spent;
+  final lines = [
+    'In $weeks weeks she earns $weeks × \$$earn = \$$earned.',
+    'In $weeks weeks she spends $weeks × \$$spend = \$$spent.',
+    '\$$earned $minus \$$spent = \$$saved.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Comparing loan rates by finding 1% first: the difference in
+/// rates is the difference in cost.
+AnimatedExample _linesOnePercent(MathExercise ex) {
+  final m = RegExp(
+    r'Bank A charges (\d+)%.*?Bank B charges (\d+)%.*?\$(\d+)',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final rateA = int.parse(m.group(1)!);
+  final rateB = int.parse(m.group(2)!);
+  final principal = int.parse(m.group(3)!);
+  final diff = (rateB - rateA).abs();
+  final onePercent = principal ~/ 100;
+  final lines = [
+    '1% of \$$principal is \$$onePercent.',
+    'Bank B charges $diff% more than Bank A.',
+    '$diff × \$$onePercent = \$${diff * onePercent}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// A percent on a number line: mark where the percent lands
+/// between nothing and the whole.
+AnimatedExample _linePercent(MathExercise ex) {
+  final m = RegExp(r'(\d+)% of (\d+)').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final percent = int.parse(m.group(1)!);
+  final total = int.parse(m.group(2)!);
+  final amount = total * percent ~/ 100;
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: NumberLineVisual(
+          min: -total * 0.05,
+          max: total * 1.05,
+          points: [
+            const LinePoint(value: 0, label: '0'),
+            LinePoint(value: total.toDouble(), label: '$total'),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: NumberLineVisual(
+          min: -total * 0.05,
+          max: total * 1.05,
+          points: [
+            const LinePoint(value: 0, label: '0', dim: true),
+            LinePoint(
+              value: amount.toDouble(),
+              label: '$percent% is $amount',
+              highlighted: true,
+            ),
+            LinePoint(value: total.toDouble(), label: '$total', dim: true),
+          ],
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: NumberLineVisual(
+          min: -total * 0.05,
+          max: total * 1.05,
+          points: [
+            const LinePoint(value: 0, label: '0', dim: true),
+            LinePoint(
+              value: amount.toDouble(),
+              label: '$percent% is $amount',
+              highlighted: true,
+            ),
+            LinePoint(value: total.toDouble(), label: '$total', dim: true),
+          ],
+        ),
+      ),
+    ],
+    kind: AnimKind.numberLine,
+    answer: ex.answer,
+  );
+}
+
+/// Percent increase by building the percent from 10% parts.
+AnimatedExample _linesPercentIncrease2(MathExercise ex) {
+  final m = RegExp(
+    r'Increase ([0-9.]+) by (\d+)%',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final base = double.parse(m.group(1)!);
+  final percent = int.parse(m.group(2)!);
+  if (percent != 25) return _linesAnimation(ex);
+  final tenPercent = base / 10;
+  final fivePercent = base / 20;
+  final increase = base * percent / 100;
+  final lines = [
+    '10% of ${fmtNum(base)} is ${fmtNum(tenPercent)}.',
+    '25% is 10% + 10% + 5% = ${fmtNum(tenPercent)} + ${fmtNum(tenPercent)} + ${fmtNum(fivePercent)} = ${fmtNum(increase)}.',
+    '${fmtNum(base)} + ${fmtNum(increase)} = ${fmtNum(base + increase)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+// -----------------------------------------------------------------
+// Second methods: statistics, probability and number theory
+// -----------------------------------------------------------------
+
+/// Equivalent ratios as dot groups: scale both parts by the
+/// same number.
+AnimatedExample _dotsRatio(MathExercise ex) {
+  final ratio = RegExp(r'(\d+):(\d+)').firstMatch(ex.question);
+  if (ratio == null) return _linesAnimation(ex);
+  final a = int.parse(ratio.group(1)!);
+  final b = int.parse(ratio.group(2)!);
+  var mult = 2;
+  final m = RegExp(r'by (\d+)').firstMatch(ex.steps.first);
+  if (m != null) mult = int.parse(m.group(1)!);
+  return AnimatedExample(
+    frames: [
+      AnimFrame(
+        caption: ex.steps.first,
+        visual: DotsVisual(
+          groups: [
+            DotsGroup(count: a, shaded: a, label: '$a red'),
+            DotsGroup(count: b, shaded: 0, label: '$b blue'),
+          ],
+          countLabel: '$a:$b',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.length > 1 ? ex.steps[1] : ex.steps.last,
+        visual: DotsVisual(
+          groups: [
+            DotsGroup(
+              count: a * mult,
+              shaded: a * mult,
+              highlighted: true,
+              label: '${a * mult} red',
+            ),
+            DotsGroup(count: b * mult, shaded: 0, label: '${b * mult} blue'),
+          ],
+          countLabel: '${a * mult}:${b * mult}',
+        ),
+      ),
+      AnimFrame(
+        caption: ex.steps.last,
+        visual: DotsVisual(
+          groups: [
+            DotsGroup(
+              count: a * mult,
+              shaded: a * mult,
+              highlighted: true,
+              label: '${a * mult} red',
+            ),
+            DotsGroup(count: b * mult, shaded: 0, label: '${b * mult} blue'),
+          ],
+          countLabel: ex.answer,
+        ),
+      ),
+    ],
+    kind: AnimKind.dots,
+    answer: ex.answer,
+  );
+}
+
+/// Independent events by counting outcomes: how many outcomes
+/// are there in all, and how many are the one wanted.
+AnimatedExample _linesOutcomes(MathExercise ex) {
+  final m = RegExp(r'heads and a (\d+)').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final wanted = m.group(1)!;
+  final lines = [
+    'A coin has 2 sides and a die has 6 sides.',
+    '2 × 6 = 12 outcomes in all.',
+    'Only 1 is heads and a $wanted, so the chance is ${ex.answer}.',
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Dependent events as fraction multiplication: the chance of
+/// each draw in turn.
+AnimatedExample _linesTreeFractions(MathExercise ex) {
+  final m = RegExp(
+    r'A bag has (\d+) red marbles and (\d+) blue marbles',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final red = int.parse(m.group(1)!);
+  final blue = int.parse(m.group(2)!);
+  final total = red + blue;
+  final lines = [
+    'First draw: $red/$total.',
+    'Second draw: ${red - 1}/${total - 1}.',
+    '$red/$total × ${red - 1}/${total - 1} = ${ex.answer}.',
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// A mean that changes by working from the old total.
+AnimatedExample _linesMeanChange(MathExercise ex) {
+  final m = RegExp(
+    r'mean of ([\d, ]+) is (\d+)\. What is the new mean if (\d+) is added',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final nums = m.group(1)!.split(',').map((s) => int.parse(s.trim())).toList();
+  final oldTotal = nums.fold(0, (a, b) => a + b);
+  final added = int.parse(m.group(3)!);
+  final newTotal = oldTotal + added;
+  final newCount = nums.length + 1;
+  final lines = [
+    'The old total is ${nums.join(' + ')} = $oldTotal.',
+    'Add $added: $oldTotal + $added = $newTotal.',
+    '$newTotal ÷ $newCount = ${fmtNum(newTotal / newCount)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// The median by crossing off from both ends until one number
+/// is left.
+AnimatedExample _linesMedianCrossOff(MathExercise ex) {
+  final m = RegExp(
+    r'median of these numbers\? ([\d, ]+)',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final nums = m.group(1)!.split(',').map((s) => int.parse(s.trim())).toList();
+  final lines = <String>[];
+  var left = 0;
+  var right = nums.length - 1;
+  while (right - left > 0) {
+    lines.add('Cross off ${nums[left]} and ${nums[right]}.');
+    left++;
+    right--;
+  }
+  lines.add('${nums[left]} is left in the middle.');
+  lines.add(ex.steps.last);
+  return _customLines(lines, ex.answer);
+}
+
+/// The mean as a fair share: share the total out evenly.
+AnimatedExample _linesFairShare(MathExercise ex) {
+  final m = RegExp(r'mean of ([\d, ]+)\?').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final nums = m.group(1)!.split(',').map((s) => int.parse(s.trim())).toList();
+  final total = nums.fold(0, (a, b) => a + b);
+  if (total % nums.length != 0) return _linesAnimation(ex);
+  final mean = total ~/ nums.length;
+  final lines = [
+    'The total is $total.',
+    'Share $total into ${nums.length} equal piles.',
+    'Each pile has $mean, so the mean is $mean.',
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Greatest common factor from prime factors: break both
+/// numbers into primes and multiply the shared ones.
+AnimatedExample _linesPrimeFactorsGCF(MathExercise ex) {
+  final m = RegExp(
+    r'greatest common factor of (\d+) and (\d+)',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final a = int.parse(m.group(1)!);
+  final b = int.parse(m.group(2)!);
+  final fa = _primeFactors(a);
+  final fb = _primeFactors(b);
+  final shared = <int>[];
+  final remaining = [...fb];
+  for (final p in fa) {
+    if (remaining.remove(p)) shared.add(p);
+  }
+  final product = shared.fold(1, (x, y) => x * y);
+  final lines = [
+    '$a = ${fa.join(' × ')}.',
+    '$b = ${fb.join(' × ')}.',
+    'Shared primes: ${shared.join(' × ')} = $product.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Divisibility by checking with division: divide and see if
+/// anything is left over.
+AnimatedExample _linesDivisibilityCheck(MathExercise ex) {
+  final m = RegExp(r'divisible by (\d+)').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final divisor = int.parse(m.group(1)!);
+  final value = ex.answerValue.toInt();
+  final q = value ~/ divisor;
+  final lines = [
+    '$value ÷ $divisor = $q.',
+    '$q × $divisor = ${q * divisor}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Prime factorization by splitting into a different pair first.
+AnimatedExample _linesFactorTree(MathExercise ex) {
+  final m = RegExp(
+    r'Write (\d+) as a product of prime numbers',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final n = int.parse(m.group(1)!);
+  var a = 0;
+  var b = 0;
+  for (var i = 2; i * i <= n; i++) {
+    if (n % i == 0) {
+      final j = n ~/ i;
+      if (_isComposite(i) && _isComposite(j)) {
+        a = i;
+        b = j;
+        break;
+      }
+    }
+  }
+  if (a == 0) return _linesAnimation(ex);
+  final fa = _primeFactors(a);
+  final fb = _primeFactors(b);
+  final all = [..._primeFactors(n)]..sort();
+  final lines = [
+    '$n = $a × $b.',
+    '$a = ${fa.join(' × ')} and $b = ${fb.join(' × ')}.',
+    '$n = ${all.join(' × ')}.',
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Comparing mixed numbers by turning each one into a decimal
+/// first.
+AnimatedExample _linesConversion(MathExercise ex) {
+  final m = RegExp(r'\? (.+)$').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final tokens = m.group(1)!.split(', ');
+  if (tokens.length < 2) return _linesAnimation(ex);
+  double toDouble(String token) {
+    final t = token.trim().replaceAll(minus, '-');
+    if (t.contains('/')) {
+      final parts = t.split('/');
+      return int.parse(parts[0]) / int.parse(parts[1]);
+    }
+    return double.parse(t);
+  }
+
+  final values = tokens.map(toDouble).toList();
+  final decimals = values.map(fmtNum).toList();
+  final order = List<int>.generate(values.length, (i) => i);
+  final largest = ex.question.contains('largest');
+  order.sort(
+    (a, b) => largest
+        ? values[b].compareTo(values[a])
+        : values[a].compareTo(values[b]),
+  );
+  final ordered = order.map((i) => tokens[i].trim()).join(', ');
+  final lines = [
+    'Turn each one into a decimal: ${decimals.join(', ')}.',
+    'In order from ${largest ? 'largest' : 'smallest'}: $ordered.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Perimeter by doubling: opposite sides are equal, so double
+/// the length plus the width.
+AnimatedExample _linesPerimeter(MathExercise ex) {
+  final nums = _numbers(ex.question);
+  if (nums.length < 2) return _linesAnimation(ex);
+  final length = nums[0].toInt();
+  final width = nums[1].toInt();
+  final lines = [
+    'Opposite sides are equal.',
+    '2 × ($length + $width) = ${2 * (length + width)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Area of a trapezoid by doubling it: two trapezoids make a
+/// parallelogram.
+AnimatedExample _linesTrapezoid(MathExercise ex) {
+  final nums = _numbers(ex.question);
+  if (nums.length < 3) return _linesAnimation(ex);
+  final b1 = nums[0].toInt();
+  final b2 = nums[1].toInt();
+  final h = nums[2].toInt();
+  final area = (b1 + b2) * h ~/ 2;
+  final lines = [
+    'Put two trapezoids together to make a parallelogram.',
+    '($b1 + $b2) × $h = ${(b1 + b2) * h}.',
+    'Half of ${(b1 + b2) * h} is $area.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Volume of a rectangular prism by layers: one layer at a time.
+AnimatedExample _linesVolumeLayers(MathExercise ex) {
+  final nums = _numbers(ex.question);
+  if (nums.length < 3) return _linesAnimation(ex);
+  final l = nums[0].toInt();
+  final w = nums[1].toInt();
+  final h = nums[2].toInt();
+  final layer = l * w;
+  final lines = [
+    'One layer is $l × $w = $layer cubes.',
+    'There are $h layers.',
+    '$h × $layer = ${h * layer}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Surface area by adding all six faces one at a time.
+AnimatedExample _linesSurfaceAreaFaces(MathExercise ex) {
+  final nums = _numbers(ex.question);
+  if (nums.length < 3) return _linesAnimation(ex);
+  final l = nums[0].toInt();
+  final w = nums[1].toInt();
+  final h = nums[2].toInt();
+  final front = l * w;
+  final top = l * h;
+  final side = w * h;
+  final lines = [
+    'Front and back: $front + $front = ${2 * front}.',
+    'Top and bottom: $top + $top = ${2 * top}.',
+    'Sides: $side + $side = ${2 * side}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+// -----------------------------------------------------------------
+// Second methods: shapes and graphs, as working lines
+// -----------------------------------------------------------------
+
+/// Angles in a triangle by adding first: the two known angles
+/// are added, then taken from 180.
+AnimatedExample _linesAnglesTriangle(MathExercise ex) {
+  final nums = _numbers(ex.question);
+  if (nums.length < 2) return _linesAnimation(ex);
+  final a1 = nums[0].toInt();
+  final a2 = nums[1].toInt();
+  final a3 = 180 - a1 - a2;
+  final lines = [
+    'The angles in a triangle add to 180.',
+    '$a1 + $a2 = ${a1 + a2}.',
+    '180 $minus ${a1 + a2} = $a3.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Area of a rectangle or a parallelogram as a formula: length
+/// times width, or base times height.
+AnimatedExample _linesAreaFormula(MathExercise ex) {
+  final nums = _numbers(ex.question);
+  if (nums.length < 2) return _linesAnimation(ex);
+  final l = nums[0].toInt();
+  final w = nums[1].toInt();
+  final isParallelogram = ex.question.contains('parallelogram');
+  final lines = [
+    isParallelogram ? 'Area = base × height.' : 'Area = length × width.',
+    '$l × $w = ${l * w}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// A point moving on a grid, one move at a time: right or left
+/// changes the first number, up or down changes the second.
+AnimatedExample _linesPointMove(MathExercise ex) {
+  final startM = RegExp(r'\(([−\-]?[0-9]+),\s*([−\-]?[0-9]+)\)')
+      .firstMatch(ex.question);
+  final target = _targetPoint(ex);
+  if (startM == null || target == null) return _linesAnimation(ex);
+  final startX = _num(startM.group(1)!)!.toInt();
+  final startY = _num(startM.group(2)!)!.toInt();
+  final moves = <({String dir, int amount, String axis})>[];
+  for (final m in RegExp(
+    r'(\d+) (?:squares? to the )?(right|left|up|down)',
+  ).allMatches(ex.question)) {
+    moves.add((
+      dir: m.group(2)!,
+      amount: int.parse(m.group(1)!),
+      axis: m.group(2) == 'right' || m.group(2) == 'left' ? 'x' : 'y',
+    ));
+  }
+  if (moves.isEmpty) return _linesAnimation(ex);
+  final lines = <String>['Start at ($startX, $startY).'];
+  var x = startX;
+  var y = startY;
+  for (final move in moves) {
+    if (move.axis == 'x') {
+      final before = x;
+      x = move.dir == 'right' ? x + move.amount : x - move.amount;
+      lines.add(
+        'Move ${move.amount} ${move.dir}: $before ${move.dir == 'right' ? '+' : minus} ${move.amount} = $x, so the first number is $x.',
+      );
+    } else {
+      final before = y;
+      y = move.dir == 'up' ? y + move.amount : y - move.amount;
+      lines.add(
+        'Move ${move.amount} ${move.dir}: $before ${move.dir == 'up' ? '+' : minus} ${move.amount} = $y, so the second number is $y.',
+      );
+    }
+  }
+  lines.add(ex.steps.last);
+  return _customLines(lines, ex.answer);
+}
+
+/// A bar graph by listing each bar: read every bar, then pick
+/// the one asked about.
+AnimatedExample _linesBarGraph(MathExercise ex) {
+  final data = _barGraphValues(ex.question);
+  if (data == null) return _linesAnimation(ex);
+  final values = data.$1;
+  final labels = data.$2;
+  final lines = <String>[
+    for (var i = 0; i < values.length; i++)
+      '${labels[i]} read ${values[i].toInt()} books.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// A broken line graph by listing each day: read every point,
+/// then pick the warmest.
+AnimatedExample _linesLineGraph(MathExercise ex) {
+  final data = _lineGraphValues(ex.question);
+  if (data == null) return _linesAnimation(ex);
+  final values = data.$1;
+  final labels = data.$2;
+  final lines = <String>[
+    for (var i = 0; i < values.length; i++)
+      '${labels[i]}: ${values[i].toInt()}°C.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// A circle graph by listing each part: read every percent,
+/// then pick the one asked about.
+AnimatedExample _linesPieValues(MathExercise ex) {
+  final data = _pieValues(ex.question);
+  if (data == null) return _linesAnimation(ex);
+  final values = data.$1;
+  final labels = data.$2;
+  final lines = <String>[
+    for (var i = 0; i < values.length; i++)
+      '${values[i].toInt()}% ${labels[i]}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Complementary and supplementary angles by taking the known
+/// angle from 90 or 180.
+AnimatedExample _linesAnglesPair(MathExercise ex) {
+  final nums = _numbers(ex.question);
+  if (nums.isEmpty) return _linesAnimation(ex);
+  final known = nums.last.toInt();
+  final isComplementary = ex.question.contains('omplementary');
+  final total = isComplementary ? 90 : 180;
+  final lines = [
+    isComplementary
+        ? 'Complementary angles add to 90.'
+        : 'Supplementary angles add to 180.',
+    '$total $minus $known = ${total - known}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// A missing angle in a quadrilateral by adding the three
+/// known angles, then taking them from 360.
+AnimatedExample _linesQuadrilateral(MathExercise ex) {
+  final nums = _numbers(ex.question);
+  if (nums.length < 3) return _linesAnimation(ex);
+  final a = nums[0].toInt();
+  final b = nums[1].toInt();
+  final c = nums[2].toInt();
+  final sum = a + b + c;
+  final lines = [
+    'The angles in a quadrilateral add to 360.',
+    '$a + $b + $c = $sum.',
+    '360 $minus $sum = ${360 - sum}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Area of a circle by working out the base first: pi times
+/// radius times radius.
+AnimatedExample _linesCircleArea(MathExercise ex) {
+  final m = RegExp(r'radius of ([0-9.]+)').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final r = double.parse(m.group(1)!);
+  final area = 3.14 * r * r;
+  final lines = [
+    'Area = π × radius × radius.',
+    '3.14 × ${fmtNum(r)} × ${fmtNum(r)} = ${fmtNum(area)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Circumference of a circle as pi times the diameter, with
+/// the diameter worked out from the radius first.
+AnimatedExample _linesCircumference(MathExercise ex) {
+  final m = RegExp(r'radius of ([0-9.]+)').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final r = double.parse(m.group(1)!);
+  final d = 2 * r;
+  final lines = [
+    'The diameter is 2 × ${fmtNum(r)} = ${fmtNum(d)}.',
+    'Circumference = π × diameter.',
+    '3.14 × ${fmtNum(d)} = ${fmtNum(3.14 * d)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Volume of a cylinder by working out the base first, then
+/// multiplying by the height.
+AnimatedExample _linesCylinderVolume(MathExercise ex) {
+  final m = RegExp(
+    r'radius of ([0-9.]+).*?height of ([0-9.]+)',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final r = double.parse(m.group(1)!);
+  final h = double.parse(m.group(2)!);
+  final base = 3.14 * r * r;
+  final lines = [
+    'Volume = area of the base × height.',
+    'Base: 3.14 × ${fmtNum(r)} × ${fmtNum(r)} = ${fmtNum(base)}.',
+    '${fmtNum(base)} × ${fmtNum(h)} = ${fmtNum(base * h)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Surface area of a cylinder from its net: two circles and
+/// one rectangle.
+AnimatedExample _linesCylinderSurface(MathExercise ex) {
+  final m = RegExp(
+    r'radius of ([0-9.]+).*?height of ([0-9.]+)',
+  ).firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final r = double.parse(m.group(1)!);
+  final h = double.parse(m.group(2)!);
+  final circles = 2 * 3.14 * r * r;
+  final rectangle = 2 * 3.14 * r * h;
+  final lines = [
+    'Two circles: 2 × 3.14 × ${fmtNum(r)} × ${fmtNum(r)} = ${fmtNum(circles)}.',
+    'Rectangle: 2 × 3.14 × ${fmtNum(r)} × ${fmtNum(h)} = ${fmtNum(rectangle)}.',
+    '${fmtNum(circles)} + ${fmtNum(rectangle)} = ${fmtNum(circles + rectangle)}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Scale by reading what one centimetre stands for, then
+/// multiplying, or by multiplying by the scale factor.
+AnimatedExample _linesScale(MathExercise ex) {
+  final factorM = RegExp(
+    r'(\d+) cm wide.*?scale factor of (\d+)',
+  ).firstMatch(ex.question);
+  if (factorM != null) {
+    final length = int.parse(factorM.group(1)!);
+    final factor = int.parse(factorM.group(2)!);
+    final lines = [
+      'The scale factor is $factor.',
+      'Multiply the width by $factor: $length × $factor = ${length * factor} cm.',
+      ex.steps.last,
+    ];
+    return _customLines(lines, ex.answer);
+  }
+  final m = RegExp(r'(\d+) cm.*?scale is 1:(\d+)').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final length = int.parse(m.group(1)!);
+  final scale = int.parse(m.group(2)!);
+  final lines = [
+    'The scale 1:$scale means 1 cm stands for $scale cm.',
+    '$length × $scale = ${length * scale} cm.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// Exponents as groups of dots: 9 groups of 9.
+AnimatedExample _dotsExponent(MathExercise ex) {
+  final m = RegExp(r'What is ([0-9]+)²\?').firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final base = int.parse(m.group(1)!);
+  if (base > 12) return _linesAnimation(ex);
+  final frames = <AnimFrame>[];
+  frames.add(
+    AnimFrame(
+      caption: ex.steps.first,
+      visual: DotsVisual(
+        groups: const [],
+        countLabel: '$base groups of $base',
+      ),
+    ),
+  );
+  for (var g = 1; g <= base; g++) {
+    frames.add(
+      AnimFrame(
+        caption: g == base
+            ? ex.steps.last
+            : 'Group $g: ${g * base} in all.',
+        visual: DotsVisual(
+          groups: [
+            for (var i = 0; i < g; i++)
+              DotsGroup(
+                count: base,
+                shaded: base,
+                highlighted: i == g - 1,
+                label: 'Group ${i + 1}',
+              ),
+          ],
+          countLabel: '${g * base} in all',
+        ),
+      ),
+    );
+  }
+  return AnimatedExample(frames: frames, kind: AnimKind.dots, answer: ex.answer);
+}
+
+/// Finding a point on a grid by reading each number in turn:
+/// the first tells how far across, the second how far up.
+AnimatedExample _linesFindPoint(MathExercise ex) {
+  final m = RegExp(r'\(([−\-]?[0-9]+),\s*([−\-]?[0-9]+)\)')
+      .firstMatch(ex.question);
+  if (m == null) return _linesAnimation(ex);
+  final x = _num(m.group(1)!)!.toInt();
+  final y = _num(m.group(2)!)!.toInt();
+  final lines = <String>[
+    'The first number tells how far across.',
+    x >= 0 ? 'Go across $x.' : 'Go across $x, which is ${-x} to the left of 0.',
+    'The second number tells how far up.',
+    y >= 0 ? 'Go up $y.' : 'Go down ${-y}.',
+    ex.steps.last,
+  ];
+  return _customLines(lines, ex.answer);
+}
+
+/// A flip on a grid: flipping over an axis changes the sign
+/// of one number and leaves the other alone.
+AnimatedExample _linesFlip(MathExercise ex) {
+  final axisM = RegExp(r'flipped over the (x|y) axis').firstMatch(ex.question);
+  final startM = RegExp(r'\(([−\-]?[0-9]+),\s*([−\-]?[0-9]+)\)')
+      .firstMatch(ex.question);
+  final target = _targetPoint(ex);
+  if (axisM == null || startM == null || target == null) {
+    return _linesAnimation(ex);
+  }
+  final axis = axisM.group(1)!;
+  final x = _num(startM.group(1)!)!.toInt();
+  final y = _num(startM.group(2)!)!.toInt();
+  final newX = target.$1.toInt();
+  final newY = target.$2.toInt();
+  final lines = axis == 'y'
+      ? [
+          'A flip over the y axis changes the sign of x.',
+          '$x becomes $newX, and y stays $y.',
+          ex.steps.last,
+        ]
+      : [
+          'A flip over the x axis changes the sign of y.',
+          '$y becomes $newY, and x stays $x.',
+          ex.steps.last,
+        ];
+  return _customLines(lines, ex.answer);
 }

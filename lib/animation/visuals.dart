@@ -92,7 +92,9 @@ class _ColumnView extends StatelessWidget {
         for (var i = 0; i < visual.rows.length; i++)
           row(
             visual.rows[i],
-            underline: i == visual.underlineAfter || i == visual.underlineAfter2,
+            underline: i == visual.underlineAfter ||
+                i == visual.underlineAfter2 ||
+                visual.underlineRows.contains(i),
           ),
         if (visual.note != null) ...[
           const SizedBox(height: 8),
@@ -520,7 +522,7 @@ class _GridView extends StatelessWidget {
             child: Text(visual.colLabel!, textAlign: TextAlign.center),
           ),
         Table(
-          defaultColumnWidth: const FixedColumnWidth(24),
+          defaultColumnWidth: FixedColumnWidth(visual.cellSize),
           children: [
             for (final row in visual.cells)
               TableRow(
@@ -529,7 +531,7 @@ class _GridView extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.all(1),
                       child: Container(
-                        height: 24,
+                        height: visual.cellSize,
                         color: cellColor(cell),
                       ),
                     ),
