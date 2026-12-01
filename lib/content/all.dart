@@ -1,6 +1,7 @@
 // All exercises in one list, plus every user facing string for
 // the no dash test.
 
+import '../animation/builders.dart';
 import '../models.dart';
 import 'drills5.dart';
 import 'drills6.dart';
@@ -66,5 +67,6 @@ List<String> allContentStrings() {
     out.add(e.hint);
   }
   out.addAll(allLessonStrings());
+  out.addAll(allAnimationStrings(allLessons, lessonExample));
   return out;
 }

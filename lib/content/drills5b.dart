@@ -398,9 +398,13 @@ List<MathExercise> _equivFractions() {
         topic: 'Equivalent fractions',
         question: 'Which fraction is equal to ${items[i].$1}/${items[i].$2}?',
         answerValue: items[i].$1 / items[i].$2,
-        answerText: fracStr(items[i].$1 * items[i].$3, items[i].$2 * items[i].$3),
+        // The answer is the unsimplified product on purpose:
+        // fracStr would simplify 4/6 back to 2/3, which is the
+        // fraction in the question.
+        answerText:
+            '${items[i].$1 * items[i].$3}/${items[i].$2 * items[i].$3}',
         options: strOptions(
-          fracStr(items[i].$1 * items[i].$3, items[i].$2 * items[i].$3),
+          '${items[i].$1 * items[i].$3}/${items[i].$2 * items[i].$3}',
           [
             fracStr(items[i].$1 + 1, items[i].$2),
             fracStr(items[i].$1, items[i].$2 + 1),
@@ -411,7 +415,7 @@ List<MathExercise> _equivFractions() {
         steps: [
           'Multiply the top and the bottom by ${items[i].$3}.',
           '${items[i].$1} × ${items[i].$3} = ${items[i].$1 * items[i].$3} and ${items[i].$2} × ${items[i].$3} = ${items[i].$2 * items[i].$3}.',
-          'The fraction equal to ${items[i].$1}/${items[i].$2} is ${fracStr(items[i].$1 * items[i].$3, items[i].$2 * items[i].$3)}.',
+          'The fraction equal to ${items[i].$1}/${items[i].$2} is ${items[i].$1 * items[i].$3}/${items[i].$2 * items[i].$3}.',
         ],
         hint: 'Multiply the top and the bottom by the same number.',
       ),

@@ -1,8 +1,11 @@
-// A lesson screen for one topic: a plain explanation, then a
-// fully worked example, then a button to practise the topic.
+// A lesson screen for one topic: a plain explanation, then an
+// animated worked example that plays like a video, then the
+// same working as text, then a button to practise the topic.
 
 import 'package:flutter/material.dart';
 
+import '../animation/builders.dart';
+import '../animation/player.dart';
 import '../content/all.dart';
 import '../models.dart';
 import '../services.dart';
@@ -25,6 +28,7 @@ class LessonScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final example = lessonExample(lesson);
+    final animation = buildAnimation(example);
     final drillCount = exercisesFor(lesson.grade, lesson.strand)
         .where((e) => e.isDrill && e.topic == lesson.topic)
         .length;
@@ -48,6 +52,11 @@ class LessonScreen extends StatelessWidget {
                 style: const TextStyle(fontSize: 16),
               ),
             ),
+          ),
+          const SizedBox(height: 16),
+          WorkedExamplePlayer(
+            example: animation,
+            question: example.question,
           ),
           const SizedBox(height: 16),
           const Text(

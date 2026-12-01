@@ -91,8 +91,11 @@ void main() {
 
     // The lesson explains the idea and shows a worked example.
     expect(find.text('How it works'), findsOneWidget);
+    expect(find.text('Watch how it works'), findsOneWidget);
     expect(find.text('Worked example'), findsOneWidget);
-    expect(find.text('What is 7 × 8?'), findsOneWidget);
+    // The question shows twice: once in the player, once in the
+    // text worked example below it.
+    expect(find.text('What is 7 × 8?'), findsNWidgets(2));
     expect(find.text('Practise this topic (12 questions)'), findsOneWidget);
 
     await tester.tap(find.text('Practise this topic (12 questions)'));
