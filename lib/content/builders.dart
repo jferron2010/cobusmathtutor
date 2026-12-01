@@ -94,6 +94,114 @@ MathExercise wordProblem({
   );
 }
 
+/// An ordinal word for a term number, such as 1st, 2nd, 3rd, 4th.
+String ordinal(int n) {
+  if (n % 100 >= 11 && n % 100 <= 13) return '${n}th';
+  if (n % 10 == 1) return '${n}st';
+  if (n % 10 == 2) return '${n}nd';
+  if (n % 10 == 3) return '${n}rd';
+  return '${n}th';
+}
+
+/// Greatest common divisor, for simplifying fractions.
+int gcd(int a, int b) {
+  var x = a.abs();
+  var y = b.abs();
+  while (y != 0) {
+    final t = x % y;
+    x = y;
+    y = t;
+  }
+  return x == 0 ? 1 : x;
+}
+
+/// A fraction written in lowest terms, such as 3/4. A whole number
+/// is written without a bottom, such as 2.
+String fracStr(int n, int d) {
+  final g = gcd(n, d);
+  final top = n ~/ g;
+  final bottom = d ~/ g;
+  if (bottom == 1) return '$top';
+  return '$top/$bottom';
+}
+
+/// A mixed number in lowest terms, such as 1 1/2, for an improper
+/// fraction. A proper fraction is written as a plain fraction.
+String mixedStr(int n, int d) {
+  if (n < d) return fracStr(n, d);
+  final whole = n ~/ d;
+  final rem = n % d;
+  if (rem == 0) return '$whole';
+  return '$whole ${fracStr(rem, d)}';
+}
+
+/// Steps for multiplying a 2 digit number by a 1 digit number,
+/// splitting the 2 digit number into tens and ones. The last step
+/// states the answer.
+List<String> multSteps2x1(int a, int b) {
+  final tens = (a ~/ 10) * 10;
+  final ones = a % 10;
+  return [
+    'Split $a into $tens and $ones.',
+    '$tens × $b = ${tens * b}.',
+    '$ones × $b = ${ones * b}.',
+    '${tens * b} + ${ones * b} = ${a * b}, so $a × $b = ${a * b}.',
+  ];
+}
+
+/// Steps for multiplying a 2 digit number by a 2 digit number,
+/// using partial products. The last step states the answer.
+List<String> multSteps2x2(int a, int b) {
+  final bOnes = b % 10;
+  final bTens = (b ~/ 10) * 10;
+  final part1 = a * bOnes;
+  final part2 = a * bTens;
+  return [
+    'Multiply $a by the ones in $b: $a × $bOnes = $part1.',
+    'Multiply $a by the tens in $b: $a × $bTens = $part2.',
+    'Add the parts: $part1 + $part2 = ${a * b}, so $a × $b = ${a * b}.',
+  ];
+}
+
+/// Steps for dividing by chunking: take away big multiples of the
+/// divisor first, then the rest. Works with or without a remainder.
+/// The last step states the answer.
+List<String> divSteps(int dividend, int divisor) {
+  final q = dividend ~/ divisor;
+  final r = dividend % divisor;
+  final steps = <String>[];
+  var left = dividend;
+  var done = 0;
+  // Take away a chunk of ten times the divisor when it fits.
+  if (left >= divisor * 10) {
+    steps.add(
+      '$divisor × 10 = ${divisor * 10}. Take that away: $left $minus ${divisor * 10} = ${left - divisor * 10}.',
+    );
+    left -= divisor * 10;
+    done += 10;
+  }
+  // Take away the rest in one more multiple when it fits exactly
+  // or leaves a remainder smaller than the divisor.
+  final rest = left ~/ divisor;
+  if (rest > 0) {
+    steps.add(
+      '$divisor × $rest = ${divisor * rest}. Take that away: $left $minus ${divisor * rest} = ${left - divisor * rest}.',
+    );
+    done += rest;
+    left -= divisor * rest;
+  }
+  if (r == 0) {
+    steps.add(
+      '$done in all, so $dividend ÷ $divisor = $q.',
+    );
+  } else {
+    steps.add(
+      '$left is left over, and it is less than $divisor, so $dividend ÷ $divisor = $q remainder $r.',
+    );
+  }
+  return steps;
+}
+
 const List<String> _placeNames = ['ones', 'tens', 'hundreds', 'thousands'];
 
 /// Column by column addition steps with carries, computed from a

@@ -68,6 +68,66 @@ List<MathExercise> get wordProblems => [
         ],
         hint: 'Work out the total cost first.',
       ),
+      wordProblem(
+        id: 'w5e',
+        grade: GradeLevel.five,
+        strand: Strand.number,
+        topic: 'Multiplication in a story',
+        question:
+            'A bakery packs 15 muffins on each tray. How many muffins are on 24 trays?',
+        answerValue: 360,
+        steps: [
+          'Each tray holds 15 muffins.',
+          '24 × 15 = 360.',
+          'There are 360 muffins on 24 trays.',
+        ],
+        hint: 'Multiply the trays by the muffins on each tray.',
+      ),
+      wordProblem(
+        id: 'w5f',
+        grade: GradeLevel.five,
+        strand: Strand.number,
+        topic: 'Division with a remainder in a story',
+        question:
+            '97 apples are packed 12 to a box. How many full boxes are there?',
+        answerValue: 8,
+        steps: [
+          'Divide 97 by 12: 97 ÷ 12 = 8 remainder 1.',
+          '8 full boxes use 96 apples, with 1 apple left over.',
+          'There are 8 full boxes.',
+        ],
+        hint: 'Divide, and count only the full boxes.',
+      ),
+      wordProblem(
+        id: 'w5g',
+        grade: GradeLevel.five,
+        strand: Strand.number,
+        topic: 'Fractions of a set in a story',
+        question:
+            '28 students are in a class. One quarter of them ride the bus. How many students ride the bus?',
+        answerValue: 7,
+        steps: [
+          'One quarter means divide by 4.',
+          '28 ÷ 4 = 7.',
+          '7 students ride the bus.',
+        ],
+        hint: 'One quarter is one part out of four.',
+      ),
+      wordProblem(
+        id: 'w5h',
+        grade: GradeLevel.five,
+        strand: Strand.spatial,
+        topic: 'Area in a story',
+        question:
+            'A garden is 9 m long and 6 m wide. What is its area in square metres?',
+        answerValue: 54,
+        steps: [
+          'The area of a rectangle is length times width.',
+          '9 × 6 = 54.',
+          'The garden is 54 square metres.',
+        ],
+        hint: 'Area is length times width.',
+      ),
       // Grade 6
       wordProblem(
         id: 'w6a',
@@ -130,6 +190,67 @@ List<MathExercise> get wordProblems => [
         ],
         hint: 'Area is length times width.',
       ),
+      wordProblem(
+        id: 'w6e',
+        grade: GradeLevel.six,
+        strand: Strand.number,
+        topic: 'Ratios in a story',
+        question:
+            'The ratio of red pens to blue pens is 2:3. There are 15 blue pens. How many red pens are there?',
+        answerValue: 10,
+        steps: [
+          '3 parts is 15, so 1 part is 15 ÷ 3 = 5.',
+          '2 parts is 2 × 5 = 10.',
+          'There are 10 red pens.',
+        ],
+        hint: 'Find what one part is worth first.',
+      ),
+      wordProblem(
+        id: 'w6f',
+        grade: GradeLevel.six,
+        strand: Strand.number,
+        topic: 'Dividing decimals in a story',
+        question:
+            'A ribbon is 4.8 m long. It is cut into 6 equal pieces. How long is each piece in metres?',
+        answerValue: 0.8,
+        steps: [
+          'Divide the length by the number of pieces.',
+          '4.8 ÷ 6 = 0.8.',
+          'Each piece is 0.8 metres long.',
+        ],
+        hint: 'Divide the total length by 6.',
+      ),
+      wordProblem(
+        id: 'w6g',
+        grade: GradeLevel.six,
+        strand: Strand.financial,
+        topic: 'Percent off in a story',
+        question:
+            'A shirt costs \$40. It is on sale for 25% off. How much money is saved?',
+        answerValue: 10,
+        answerText: '\$10',
+        steps: [
+          '25% means one quarter.',
+          'One quarter of \$40 is \$40 ÷ 4 = \$10.',
+          '\$10 is saved.',
+        ],
+        hint: '25% is one quarter of the price.',
+      ),
+      wordProblem(
+        id: 'w6h',
+        grade: GradeLevel.six,
+        strand: Strand.spatial,
+        topic: 'Volume in a story',
+        question:
+            'A box is 5 cm long, 4 cm wide, and 3 cm high. What is its volume in cubic centimetres?',
+        answerValue: 60,
+        steps: [
+          'Volume is length times width times height.',
+          '5 × 4 × 3 = 60.',
+          'The volume is 60 cubic centimetres.',
+        ],
+        hint: 'Multiply all three sides together.',
+      ),
       // Grade 7
       wordProblem(
         id: 'w7a',
@@ -191,5 +312,68 @@ List<MathExercise> get wordProblems => [
           'x = 6.',
         ],
         hint: 'Get all the x terms on one side first.',
+      ),
+      wordProblem(
+        id: 'w7e',
+        grade: GradeLevel.seven,
+        strand: Strand.financial,
+        topic: 'Percent increase in a story',
+        question:
+            'A bike costs \$80. Its price goes up by 10%. What is the new price?',
+        answerValue: 88,
+        answerText: '\$88',
+        steps: [
+          '10% of \$80 is \$8.',
+          'Add the increase: \$80 + \$8 = \$88.',
+          'The new price is \$88.',
+        ],
+        hint: 'Find 10% of the price first, then add it.',
+      ),
+      wordProblem(
+        id: 'w7f',
+        grade: GradeLevel.seven,
+        strand: Strand.spatial,
+        topic: 'Circumference in a story',
+        question:
+            'A circle has a diameter of 10 cm. Use pi = 3.14. What is its circumference in centimetres?',
+        answerValue: 31.4,
+        steps: [
+          'Circumference is pi times diameter.',
+          '3.14 × 10 = 31.4.',
+          'The circumference is 31.4 cm.',
+        ],
+        hint: 'Multiply pi by the diameter.',
+      ),
+      wordProblem(
+        id: 'w7g',
+        grade: GradeLevel.seven,
+        strand: Strand.number,
+        topic: 'Multiplying fractions in a story',
+        question:
+            'A recipe needs 2/3 cup of flour. You make 3/4 of the recipe. How many cups of flour do you need?',
+        answerValue: 0.5,
+        answerText: '0.5',
+        steps: [
+          'Multiply the fractions: 2/3 × 3/4 = 6/12.',
+          '6/12 simplifies to 1/2.',
+          'You need 0.5 cups of flour.',
+        ],
+        hint: 'Multiply the fractions together.',
+      ),
+      wordProblem(
+        id: 'w7h',
+        grade: GradeLevel.seven,
+        strand: Strand.number,
+        topic: 'Integers in a story',
+        question:
+            'The temperature is ${minus}5°C. It drops 7 degrees. What is the new temperature?',
+        answerValue: -12,
+        answerText: '${minus}12°C',
+        steps: [
+          'Start at ${minus}5 on a number line.',
+          'Dropping 7 degrees moves 7 steps to the left.',
+          '${minus}5 $minus 7 = ${minus}12, so the temperature is ${minus}12°C.',
+        ],
+        hint: 'Dropping means moving to the left on the number line.',
       ),
     ];

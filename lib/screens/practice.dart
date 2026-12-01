@@ -14,11 +14,16 @@ class DrillScreen extends StatefulWidget {
   final ProgressService progress;
   final Strand strand;
 
+  /// When set, drill only this topic. When null, drill the whole
+  /// strand in order.
+  final String? topic;
+
   const DrillScreen({
     super.key,
     required this.profile,
     required this.progress,
     required this.strand,
+    this.topic,
   });
 
   @override
@@ -37,6 +42,7 @@ class _DrillScreenState extends State<DrillScreen> {
     super.initState();
     _items = exercisesFor(widget.profile.grade, widget.strand)
         .where((e) => e.isDrill)
+        .where((e) => widget.topic == null || e.topic == widget.topic)
         .toList();
   }
 
@@ -66,7 +72,7 @@ class _DrillScreenState extends State<DrillScreen> {
     final item = _current;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.strand.label),
+        title: Text(widget.topic ?? widget.strand.label),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -148,6 +154,73 @@ class _DrillScreenState extends State<DrillScreen> {
               child: const Text('Next question'),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Topic picker for one strand: tap a topic to drill just that
+/// topic, or tap All topics to run the whole strand in order.
+class TopicScreen extends StatelessWidget {
+  final Profile profile;
+  final ProgressService progress;
+  final Strand strand;
+
+  const TopicScreen({
+    super.key,
+    required this.profile,
+    required this.progress,
+    required this.strand,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final topics = topicsFor(profile.grade, strand);
+    final total = topics.fold<int>(0, (sum, t) => sum + t.count);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(strand.label),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.play_arrow, size: 32),
+              title: const Text('All topics'),
+              subtitle: Text('$total questions, in order'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => DrillScreen(
+                    profile: profile,
+                    progress: progress,
+                    strand: strand,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          for (final t in topics)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.list, size: 32),
+                title: Text(t.topic),
+                subtitle: Text('${t.count} questions'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => DrillScreen(
+                      profile: profile,
+                      progress: progress,
+                      strand: strand,
+                      topic: t.topic,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

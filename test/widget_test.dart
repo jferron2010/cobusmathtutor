@@ -64,15 +64,42 @@ void main() {
     };
     for (final entry in tiles.entries) {
       await _tapTile(tester, entry.key);
-      expect(find.textContaining(entry.value), findsOneWidget);
-      await tester.pageBack();
+      if (entry.key == 'Word Problems') {
+        expect(find.textContaining(entry.value), findsOneWidget);
+        await tester.pageBack();
+      } else {
+        // A strand tile opens the topic list first.
+        expect(find.text('All topics'), findsOneWidget);
+        await _tapTile(tester, 'All topics');
+        expect(find.textContaining(entry.value), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+      }
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('topic picker drills one topic only', (tester) async {
+    await _pumpHome(tester);
+    await _tapTile(tester, 'Number');
+
+    expect(find.text('All topics'), findsOneWidget);
+    expect(find.text('Multiplication facts'), findsOneWidget);
+    await _tapTile(tester, 'Multiplication facts');
+
+    // 12 multiplication fact drills, starting with 7 × 8.
+    expect(find.textContaining('Question 1 of 12'), findsOneWidget);
+    expect(find.text('What is 7 × 8?'), findsOneWidget);
+    await tester.tap(find.text('56'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Correct!'), findsOneWidget);
   });
 
   testWidgets('drill accepts the right answer and shows the working', (tester) async {
     await _pumpHome(tester);
     await _tapTile(tester, 'Number');
+    await _tapTile(tester, 'All topics');
 
     // First Grade 5 Number drill: 3456 + 2781 = 6237.
     expect(find.text('What is 3456 + 2781?'), findsOneWidget);
@@ -90,6 +117,7 @@ void main() {
   testWidgets('drill rejects a wrong answer and still shows the working', (tester) async {
     await _pumpHome(tester);
     await _tapTile(tester, 'Number');
+    await _tapTile(tester, 'All topics');
 
     // 6247 is a distractor for the first drill, not the answer.
     await tester.tap(find.text('6247'));

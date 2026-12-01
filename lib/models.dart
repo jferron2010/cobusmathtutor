@@ -26,6 +26,18 @@ String fmtNum(double value) {
   return text.replaceAll('-', minus);
 }
 
+/// Format a whole number with commas, the way a student would
+/// write it, such as 45,210.
+String fmtInt(int value) {
+  final text = value.abs().toString();
+  final out = StringBuffer();
+  for (var i = 0; i < text.length; i++) {
+    if (i > 0 && (text.length - i) % 3 == 0) out.write(',');
+    out.write(text[i]);
+  }
+  return value < 0 ? '-$out'.replaceAll('-', minus) : out.toString();
+}
+
 /// Parse a typed answer. Accepts a plain hyphen or the Unicode minus,
 /// commas, a trailing dollar sign, and spaces.
 double? parseAnswer(String raw) {

@@ -57,7 +57,7 @@ class HomeScreen extends StatelessWidget {
                   subtitle: _strandSubtitle(strand),
                   onTap: () => _open(
                     context,
-                    DrillScreen(
+                    TopicScreen(
                       profile: profileNow,
                       progress: progress,
                       strand: strand,

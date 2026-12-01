@@ -24,6 +24,25 @@ List<MathExercise> wordProblemsFor(GradeLevel grade) {
   return wordProblems.where((e) => e.grade == grade).toList();
 }
 
+/// Topics for a grade and strand, in first appearance order, with
+/// the number of drills in each, for the topic picker.
+List<({String topic, int count})> topicsFor(
+  GradeLevel grade,
+  Strand strand,
+) {
+  final seen = <String, int>{};
+  final order = <String>[];
+  for (final e in exercisesFor(grade, strand).where((e) => e.isDrill)) {
+    if (seen.containsKey(e.topic)) {
+      seen[e.topic] = seen[e.topic]! + 1;
+    } else {
+      seen[e.topic] = 1;
+      order.add(e.topic);
+    }
+  }
+  return [for (final t in order) (topic: t, count: seen[t]!)];
+}
+
 /// Every user facing string in the content, for the no dash test.
 List<String> allContentStrings() {
   final out = <String>[];

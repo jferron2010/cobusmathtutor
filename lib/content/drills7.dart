@@ -8,6 +8,7 @@
 
 import '../models.dart';
 import 'builders.dart';
+import 'drills7b.dart';
 
 List<MathExercise> get grade7Drills => [
       ..._intAddSub(),
@@ -25,6 +26,7 @@ List<MathExercise> get grade7Drills => [
       ..._dilation(),
       ..._exchange(),
       ..._interestBorrow(),
+      ...grade7ExtraDrills,
     ];
 
 List<MathExercise> _intAddSub() {

@@ -57,7 +57,7 @@ void main() {
         (e) => e.kind == ExerciseKind.wordProblem,
       )) {
         final cleaned = e.answer.replaceAll(minus, '-').replaceAll('\$', '');
-        final match = RegExp(r'[0-9]+(\.[0-9]+)?').firstMatch(cleaned);
+        final match = RegExp(r'-?[0-9]+(\.[0-9]+)?').firstMatch(cleaned);
         expect(match, isNotNull, reason: 'no number in answer: ${e.answer}');
         expect(
           double.parse(match!.group(0)!),
@@ -67,15 +67,66 @@ void main() {
       }
     });
 
-    test('every grade has 60 drills and 4 word problems', () {
+    test('every grade has the v1.1.0 drill and word problem counts', () {
+      const drillCounts = {
+        GradeLevel.five: 324,
+        GradeLevel.six: 328,
+        GradeLevel.seven: 324,
+      };
       for (final grade in GradeLevel.values) {
         expect(
           allExercises.where((e) => e.grade == grade && e.isDrill).length,
-          60,
+          drillCounts[grade],
           reason: grade.label,
         );
-        expect(wordProblemsFor(grade).length, 4, reason: grade.label);
+        expect(wordProblemsFor(grade).length, 8, reason: grade.label);
       }
+    });
+
+    test('every topic has at least 8 drills', () {
+      final counts = <String, int>{};
+      for (final e in allExercises.where((e) => e.isDrill)) {
+        final key = '${e.grade.label} ${e.topic}';
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      expect(counts, isNotEmpty);
+      for (final entry in counts.entries) {
+        expect(entry.value, greaterThanOrEqualTo(8), reason: entry.key);
+      }
+    });
+
+    test('multiplication, division, and fraction topics have at least 12 drills', () {
+      const twelvePlus = {
+        'Multiplication facts',
+        'Division facts',
+        'Fractions with like denominators',
+        'Fractions with unlike denominators',
+        'Multiplying 2 digit numbers',
+        'Dividing 3 digit numbers',
+        'Multiplying and dividing by unit fractions',
+        'Equivalent fractions',
+        'Comparing fractions',
+        'Fractions of a set',
+        'Multiplying fractions by a whole number',
+        'Fraction of a whole number',
+        'Dividing by a fraction',
+        'Multiplying fractions',
+        'Dividing fractions',
+      };
+      final counts = <String, int>{};
+      for (final e in allExercises.where((e) => e.isDrill)) {
+        final key = '${e.grade.label} ${e.topic}';
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      var found = 0;
+      for (final entry in counts.entries) {
+        final topic = entry.key.split(' ').skip(2).join(' ');
+        if (twelvePlus.contains(topic)) {
+          found++;
+          expect(entry.value, greaterThanOrEqualTo(12), reason: entry.key);
+        }
+      }
+      expect(found, greaterThan(0));
     });
 
     test('every grade and strand has at least 8 drills', () {
@@ -91,7 +142,7 @@ void main() {
     });
 
     test('total exercise count', () {
-      expect(allExercises.length, 192);
+      expect(allExercises.length, 1000);
     });
   });
 
