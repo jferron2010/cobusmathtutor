@@ -124,6 +124,25 @@ class Profile {
   }
 }
 
+/// One maths lesson for a topic. The explanation is written in
+/// plain words for a grade 5 to 7 student. The worked example is
+/// not stored here: the lesson screen takes the first drill of the
+/// topic, so the example steps always come from the same builders
+/// as the drills and are always correct.
+class Lesson {
+  final GradeLevel grade;
+  final Strand strand;
+  final String topic;
+  final String explanation;
+
+  const Lesson({
+    required this.grade,
+    required this.strand,
+    required this.topic,
+    required this.explanation,
+  });
+}
+
 /// One maths exercise. Drills are multiple choice with four options.
 /// Word problems take a typed number answer. Every exercise carries
 /// a worked step by step solution, and the last step states the answer.

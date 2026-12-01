@@ -6,8 +6,11 @@
 import 'package:flutter/material.dart';
 
 import '../content/all.dart';
+import '../content/lessons.dart';
 import '../models.dart';
 import '../services.dart';
+import 'lesson.dart';
+import 'scratchpad.dart';
 
 class DrillScreen extends StatefulWidget {
   final Profile profile;
@@ -91,6 +94,8 @@ class _DrillScreenState extends State<DrillScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 16),
+          Scratchpad(key: ValueKey('scratchpad-$_index')),
           const SizedBox(height: 16),
           for (final option in item.options)
             Padding(
@@ -208,20 +213,36 @@ class TopicScreen extends StatelessWidget {
                 leading: const Icon(Icons.list, size: 32),
                 title: Text(t.topic),
                 subtitle: Text('${t.count} questions'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => DrillScreen(
-                      profile: profile,
-                      progress: progress,
-                      strand: strand,
-                      topic: t.topic,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => _openLesson(context, t.topic),
+                      child: const Text('Learn'),
                     ),
-                  ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right),
+                  ],
                 ),
+                onTap: () => _openLesson(context, t.topic),
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  void _openLesson(BuildContext context, String topic) {
+    final lesson = lessonFor(profile.grade, topic);
+    if (lesson == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LessonScreen(
+          profile: profile,
+          progress: progress,
+          strand: strand,
+          lesson: lesson,
+        ),
       ),
     );
   }
@@ -310,6 +331,8 @@ class _WordProblemScreenState extends State<WordProblemScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 16),
+          Scratchpad(key: ValueKey('scratchpad-$_index')),
           const SizedBox(height: 16),
           TextField(
             controller: _controller,

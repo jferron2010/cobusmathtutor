@@ -4,6 +4,7 @@
 // contain a dash.
 
 import 'package:cobus_math_tutor/content/all.dart';
+import 'package:cobus_math_tutor/content/lessons.dart';
 import 'package:cobus_math_tutor/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -143,6 +144,46 @@ void main() {
 
     test('total exercise count', () {
       expect(allExercises.length, 1000);
+    });
+  });
+
+  group('lessons', () {
+    test('every topic has exactly one lesson', () {
+      var count = 0;
+      for (final grade in GradeLevel.values) {
+        for (final strand in Strand.values) {
+          for (final t in topicsFor(grade, strand)) {
+            count++;
+            final lesson = lessonFor(grade, t.topic);
+            expect(lesson, isNotNull, reason: '${grade.label} ${t.topic}');
+            expect(lesson!.strand, strand, reason: t.topic);
+          }
+        }
+      }
+      expect(count, 114);
+      expect(allLessons.length, 114);
+      final keys = allLessons
+          .map((l) => '${l.grade.label} ${l.topic}')
+          .toList();
+      expect(keys.toSet().length, keys.length);
+    });
+
+    test('every lesson has a plain explanation and a worked example', () {
+      for (final lesson in allLessons) {
+        expect(lesson.explanation.trim(), isNotEmpty, reason: lesson.topic);
+        expect(lesson.explanation.length, greaterThan(40), reason: lesson.topic);
+        final example = lessonExample(lesson);
+        expect(example.isDrill, isTrue, reason: lesson.topic);
+        expect(example.grade, lesson.grade, reason: lesson.topic);
+        expect(example.topic, lesson.topic, reason: lesson.topic);
+        expect(example.steps, isNotEmpty, reason: lesson.topic);
+        expect(
+          example.steps.last.contains(example.answer),
+          isTrue,
+          reason:
+              '${lesson.topic}: example last step "${example.steps.last}" does not state "${example.answer}"',
+        );
+      }
     });
   });
 

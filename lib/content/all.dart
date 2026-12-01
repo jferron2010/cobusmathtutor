@@ -5,6 +5,7 @@ import '../models.dart';
 import 'drills5.dart';
 import 'drills6.dart';
 import 'drills7.dart';
+import 'lessons.dart';
 import 'word_problems.dart';
 
 List<MathExercise> get allExercises => [
@@ -43,6 +44,16 @@ List<({String topic, int count})> topicsFor(
   return [for (final t in order) (topic: t, count: seen[t]!)];
 }
 
+/// The worked example for a lesson: the first drill of its topic.
+/// Its steps come from the same builders as the drills, so the
+/// working is always correct.
+MathExercise lessonExample(Lesson lesson) {
+  return allExercises.firstWhere(
+    (e) =>
+        e.isDrill && e.grade == lesson.grade && e.topic == lesson.topic,
+  );
+}
+
 /// Every user facing string in the content, for the no dash test.
 List<String> allContentStrings() {
   final out = <String>[];
@@ -54,5 +65,6 @@ List<String> allContentStrings() {
     out.addAll(e.steps);
     out.add(e.hint);
   }
+  out.addAll(allLessonStrings());
   return out;
 }

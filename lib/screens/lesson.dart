@@ -1,0 +1,101 @@
+// A lesson screen for one topic: a plain explanation, then a
+// fully worked example, then a button to practise the topic.
+
+import 'package:flutter/material.dart';
+
+import '../content/all.dart';
+import '../models.dart';
+import '../services.dart';
+import 'practice.dart';
+
+class LessonScreen extends StatelessWidget {
+  final Profile profile;
+  final ProgressService progress;
+  final Strand strand;
+  final Lesson lesson;
+
+  const LessonScreen({
+    super.key,
+    required this.profile,
+    required this.progress,
+    required this.strand,
+    required this.lesson,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final example = lessonExample(lesson);
+    final drillCount = exercisesFor(lesson.grade, lesson.strand)
+        .where((e) => e.isDrill && e.topic == lesson.topic)
+        .length;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(lesson.topic),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'How it works',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                lesson.explanation,
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Worked example',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    example.question,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  for (final step in example.steps)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text('• $step'),
+                    ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Answer: ${example.answer}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pushReplacement(
+              MaterialPageRoute(
+                builder: (_) => DrillScreen(
+                  profile: profile,
+                  progress: progress,
+                  strand: strand,
+                  topic: lesson.topic,
+                ),
+              ),
+            ),
+            child: Text('Practise this topic ($drillCount questions)'),
+          ),
+        ],
+      ),
+    );
+  }
+}

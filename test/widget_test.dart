@@ -2,6 +2,7 @@
 // word problems right and wrong, and settings grade change.
 
 import 'package:cobus_math_tutor/main.dart';
+import 'package:cobus_math_tutor/screens/scratchpad.dart';
 import 'package:cobus_math_tutor/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,7 +81,7 @@ void main() {
     }
   });
 
-  testWidgets('topic picker drills one topic only', (tester) async {
+  testWidgets('topic picker opens the lesson first, then drills', (tester) async {
     await _pumpHome(tester);
     await _tapTile(tester, 'Number');
 
@@ -88,12 +89,106 @@ void main() {
     expect(find.text('Multiplication facts'), findsOneWidget);
     await _tapTile(tester, 'Multiplication facts');
 
+    // The lesson explains the idea and shows a worked example.
+    expect(find.text('How it works'), findsOneWidget);
+    expect(find.text('Worked example'), findsOneWidget);
+    expect(find.text('What is 7 × 8?'), findsOneWidget);
+    expect(find.text('Practise this topic (12 questions)'), findsOneWidget);
+
+    await tester.tap(find.text('Practise this topic (12 questions)'));
+    await tester.pumpAndSettle();
+
     // 12 multiplication fact drills, starting with 7 × 8.
     expect(find.textContaining('Question 1 of 12'), findsOneWidget);
     expect(find.text('What is 7 × 8?'), findsOneWidget);
     await tester.tap(find.text('56'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Correct!'), findsOneWidget);
+  });
+
+  testWidgets('Learn button on a topic opens its lesson', (tester) async {
+    await _pumpHome(tester);
+    await _tapTile(tester, 'Number');
+
+    expect(find.text('Learn'), findsWidgets);
+    await tester.tap(find.text('Learn').first);
+    await tester.pumpAndSettle();
+    expect(find.text('How it works'), findsOneWidget);
+    expect(find.text('Worked example'), findsOneWidget);
+  });
+
+  testWidgets('drill screen has a scratchpad with Undo and Clear', (tester) async {
+    await _pumpHome(tester);
+    await _tapTile(tester, 'Number');
+    await _tapTile(tester, 'All topics');
+
+    expect(find.text('Show your work here'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+    expect(find.text('Clear'), findsOneWidget);
+    // Nothing drawn yet, so Undo and Clear are disabled.
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Undo')).onPressed,
+      isNull,
+    );
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Clear')).onPressed,
+      isNull,
+    );
+
+    // Draw a stroke on the pad, then Undo and Clear enable.
+    final pad = find.byType(Scratchpad);
+    await tester.drag(pad, const Offset(60, 10));
+    await tester.pump();
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Undo')).onPressed,
+      isNotNull,
+    );
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Clear')).onPressed,
+      isNotNull,
+    );
+
+    // Undo takes the stroke away again.
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Undo')).onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('scratchpad clears when moving to the next question', (tester) async {
+    await _pumpHome(tester);
+    await _tapTile(tester, 'Number');
+    await _tapTile(tester, 'All topics');
+
+    final pad = find.byType(Scratchpad);
+    await tester.drag(pad, const Offset(60, 10));
+    await tester.pump();
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Undo')).onPressed,
+      isNotNull,
+    );
+
+    // Answer, then move on. The pad must be empty again.
+    await tester.tap(find.text('6237'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next question'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show your work here'), findsOneWidget);
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Undo')).onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('word problem screen has a scratchpad', (tester) async {
+    await _pumpHome(tester);
+    await _tapTile(tester, 'Word Problems');
+
+    expect(find.text('Show your work here'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+    expect(find.text('Clear'), findsOneWidget);
   });
 
   testWidgets('drill accepts the right answer and shows the working', (tester) async {
