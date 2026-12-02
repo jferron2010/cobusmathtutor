@@ -7,9 +7,11 @@ import 'package:flutter/material.dart';
 import '../animation/builders.dart';
 import '../animation/player.dart';
 import '../content/all.dart';
+import '../content/videos.dart';
 import '../models.dart';
 import '../services.dart';
 import 'practice.dart';
+import 'video.dart';
 
 class LessonScreen extends StatelessWidget {
   final Profile profile;
@@ -17,12 +19,17 @@ class LessonScreen extends StatelessWidget {
   final Strand strand;
   final Lesson lesson;
 
+  /// Test seam for the video player. Null means the real
+  /// YouTube player.
+  final VideoPlayerBuilder? videoPlayerBuilder;
+
   const LessonScreen({
     super.key,
     required this.profile,
     required this.progress,
     required this.strand,
     required this.lesson,
+    this.videoPlayerBuilder,
   });
 
   @override
@@ -30,6 +37,7 @@ class LessonScreen extends StatelessWidget {
     final example = lessonExample(lesson);
     final animation = buildAnimation(example);
     final secondAnimation = buildSecondAnimation(example);
+    final video = videoFor(lesson.grade, lesson.topic);
     final drillCount = exercisesFor(lesson.grade, lesson.strand)
         .where((e) => e.isDrill && e.topic == lesson.topic)
         .length;
@@ -65,6 +73,27 @@ class LessonScreen extends StatelessWidget {
             question: example.question,
             title: 'Another way to solve it',
           ),
+          if (video != null) ...[
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => VideoScreen(
+                    lesson: lesson,
+                    video: video,
+                    playerBuilder: videoPlayerBuilder,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.play_circle_outline),
+              label: const Text('Watch a video'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'A video from ${video.displayChannel} explains this topic another way.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 16),
           const Text(
             'Worked example',

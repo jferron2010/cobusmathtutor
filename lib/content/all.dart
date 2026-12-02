@@ -7,6 +7,7 @@ import 'drills5.dart';
 import 'drills6.dart';
 import 'drills7.dart';
 import 'lessons.dart';
+import 'videos.dart';
 import 'word_problems.dart';
 
 List<MathExercise> get allExercises => [
@@ -68,5 +69,6 @@ List<String> allContentStrings() {
   }
   out.addAll(allLessonStrings());
   out.addAll(allAnimationStrings(allLessons, lessonExample));
+  out.addAll(allVideoStrings());
   return out;
 }
