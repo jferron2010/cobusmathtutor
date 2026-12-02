@@ -1,0 +1,148 @@
+// Scratchpad tests: the Draw and Type modes, typed working
+// kept across mode switches, quick keys, clearing, and the
+// mode sticking from question to question while the work
+// clears.
+
+import 'package:cobus_math_tutor/main.dart';
+import 'package:cobus_math_tutor/models.dart';
+import 'package:cobus_math_tutor/screens/scratchpad.dart';
+import 'package:cobus_math_tutor/services.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _pumpDrill(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  SharedPreferences.setMockInitialValues({
+    'hasProfile': true,
+    'name': 'Cobus',
+    'grade': 5,
+  });
+  final prefs = await SharedPreferences.getInstance();
+  await tester.pumpWidget(MathTutorApp(progress: ProgressService(prefs)));
+  await tester.pumpAndSettle();
+
+  final numberTile = find.widgetWithText(ListTile, 'Number');
+  await tester.scrollUntilVisible(numberTile, 100);
+  await tester.tap(numberTile);
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(ListTile, 'All topics'));
+  await tester.pumpAndSettle();
+  expect(find.text('Show your work here'), findsOneWidget);
+}
+
+Future<void> _setMode(WidgetTester tester, String label) async {
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+String _typedText(WidgetTester tester) {
+  return tester.widget<TextField>(find.byType(TextField)).controller!.text;
+}
+
+void main() {
+  testWidgets('type mode accepts typed working and keeps it across switches',
+      (tester) async {
+    await _pumpDrill(tester);
+    await _setMode(tester, 'Type');
+
+    expect(find.text('Type your working here'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '47 + 28 = 75');
+    await tester.pump();
+    expect(_typedText(tester), '47 + 28 = 75');
+
+    // Switch to Draw and back. The typed work must still be there.
+    await _setMode(tester, 'Draw');
+    expect(find.byType(TextField), findsNothing);
+    await _setMode(tester, 'Type');
+    expect(_typedText(tester), '47 + 28 = 75');
+  });
+
+  testWidgets('clear empties typed work', (tester) async {
+    await _pumpDrill(tester);
+    await _setMode(tester, 'Type');
+
+    // Nothing typed yet, so Clear is disabled.
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Clear')).onPressed,
+      isNull,
+    );
+
+    await tester.enterText(find.byType(TextField), '47 + 28 = 75');
+    await tester.pump();
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Clear')).onPressed,
+      isNotNull,
+    );
+
+    await tester.tap(find.text('Clear'));
+    await tester.pump();
+    expect(_typedText(tester), isEmpty);
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Clear')).onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('drawing survives a trip to type mode', (tester) async {
+    await _pumpDrill(tester);
+    await _setMode(tester, 'Draw');
+
+    await tester.drag(find.byType(Scratchpad), const Offset(60, 10));
+    await tester.pump();
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Undo')).onPressed,
+      isNotNull,
+    );
+
+    await _setMode(tester, 'Type');
+    await _setMode(tester, 'Draw');
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Undo')).onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('quick keys insert maths symbols at the cursor', (tester) async {
+    await _pumpDrill(tester);
+    await _setMode(tester, 'Type');
+
+    await tester.enterText(find.byType(TextField), '47 28');
+    await tester.pump();
+
+    // Put the cursor between the two numbers, then tap the
+    // multiplication key.
+    final controller =
+        tester.widget<TextField>(find.byType(TextField)).controller!;
+    controller.selection = const TextSelection.collapsed(offset: 3);
+    await tester.tap(find.widgetWithText(OutlinedButton, '×'));
+    await tester.pump();
+    expect(_typedText(tester), '47 ×28');
+
+    // The minus key inserts the proper maths minus sign.
+    await tester.tap(find.widgetWithText(OutlinedButton, minus));
+    await tester.pump();
+    expect(_typedText(tester), '47 ×$minus' '28');
+  });
+
+  testWidgets('type mode sticks across questions and the work clears',
+      (tester) async {
+    await _pumpDrill(tester);
+    await _setMode(tester, 'Type');
+    await tester.enterText(find.byType(TextField), '47 + 28 = 75');
+    await tester.pump();
+
+    // Answer the first drill, then move on.
+    await tester.tap(find.text('6237'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next question'));
+    await tester.pumpAndSettle();
+
+    // Still in Type mode, with a fresh empty page.
+    expect(find.text('Type your working here'), findsOneWidget);
+    expect(_typedText(tester), isEmpty);
+  });
+}

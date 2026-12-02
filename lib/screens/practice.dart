@@ -252,10 +252,15 @@ class WordProblemScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
 
+  /// When set, start at the first problem with this topic.
+  /// Search uses this to jump straight to a topic.
+  final String? startTopic;
+
   const WordProblemScreen({
     super.key,
     required this.profile,
     required this.progress,
+    this.startTopic,
   });
 
   @override
@@ -274,6 +279,11 @@ class _WordProblemScreenState extends State<WordProblemScreen> {
   void initState() {
     super.initState();
     _items = wordProblemsFor(widget.profile.grade);
+    final startTopic = widget.startTopic;
+    if (startTopic != null) {
+      final at = _items.indexWhere((e) => e.topic == startTopic);
+      if (at >= 0) _index = at;
+    }
     _controller.addListener(() => setState(() {}));
   }
 

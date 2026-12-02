@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../services.dart';
 import 'practice.dart';
+import 'search.dart';
 
 class HomeScreen extends StatelessWidget {
   final ProgressService progress;
@@ -48,6 +49,19 @@ class HomeScreen extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
               const SizedBox(height: 16),
+              _SkillTile(
+                icon: Icons.search,
+                title: 'Search topics',
+                subtitle: 'Find any topic in grades 5 to 7.',
+                onTap: () => _open(
+                  context,
+                  SearchScreen(
+                    profile: profileNow,
+                    progress: progress,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
               _ProgressCard(progress: progress),
               const SizedBox(height: 16),
               for (final strand in Strand.values)

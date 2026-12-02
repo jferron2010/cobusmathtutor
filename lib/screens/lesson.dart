@@ -101,7 +101,10 @@ class LessonScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).pushReplacement(
               MaterialPageRoute(
                 builder: (_) => DrillScreen(
-                  profile: profile,
+                  // Drill the lesson grade, which can differ from
+                  // the profile grade when a lesson is opened
+                  // from search.
+                  profile: profile.copyWith(grade: lesson.grade),
                   progress: progress,
                   strand: strand,
                   topic: lesson.topic,
