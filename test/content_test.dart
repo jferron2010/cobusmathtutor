@@ -68,11 +68,11 @@ void main() {
       }
     });
 
-    test('every grade has the v1.1.0 drill and word problem counts', () {
+    test('every grade has the v1.6.0 drill and word problem counts', () {
       const drillCounts = {
         GradeLevel.five: 324,
-        GradeLevel.six: 328,
-        GradeLevel.seven: 324,
+        GradeLevel.six: 352,
+        GradeLevel.seven: 336,
       };
       for (final grade in GradeLevel.values) {
         expect(
@@ -103,7 +103,10 @@ void main() {
         'Fractions with like denominators',
         'Fractions with unlike denominators',
         'Multiplying 2 digit numbers',
+        'Multiplying 3 digit numbers',
+        'Multiplying 4 digit numbers',
         'Dividing 3 digit numbers',
+        'Long division',
         'Multiplying and dividing by unit fractions',
         'Equivalent fractions',
         'Comparing fractions',
@@ -143,7 +146,7 @@ void main() {
     });
 
     test('total exercise count', () {
-      expect(allExercises.length, 1000);
+      expect(allExercises.length, 1036);
     });
   });
 
@@ -160,8 +163,8 @@ void main() {
           }
         }
       }
-      expect(count, 114);
-      expect(allLessons.length, 114);
+      expect(count, 117);
+      expect(allLessons.length, 117);
       final keys = allLessons
           .map((l) => '${l.grade.label} ${l.topic}')
           .toList();
@@ -184,6 +187,126 @@ void main() {
               '${lesson.topic}: example last step "${example.steps.last}" does not state "${example.answer}"',
         );
       }
+    });
+  });
+
+  group('bigger number topics, v1.6.0', () {
+    List<MathExercise> drillsOf(GradeLevel grade, String topic) {
+      return allExercises
+          .where((e) => e.isDrill && e.grade == grade && e.topic == topic)
+          .toList();
+    }
+
+    (int, int) operandsOf(MathExercise e) {
+      final match = RegExp(r'What is (\d+) [×÷] (\d+)\?').firstMatch(e.question);
+      expect(match, isNotNull, reason: e.id);
+      return (int.parse(match!.group(1)!), int.parse(match.group(2)!));
+    }
+
+    test('multiplying 3 digit numbers recomputes and stays in range', () {
+      final drills = drillsOf(GradeLevel.six, 'Multiplying 3 digit numbers');
+      expect(drills.length, 12);
+      var threeByTwo = 0;
+      var threeByThree = 0;
+      for (final e in drills) {
+        final (a, b) = operandsOf(e);
+        expect(a, inInclusiveRange(100, 999), reason: e.id);
+        expect(b, inInclusiveRange(10, 999), reason: e.id);
+        if (b < 100) {
+          threeByTwo++;
+        } else {
+          threeByThree++;
+        }
+        expect(e.answerValue, (a * b).toDouble(), reason: e.id);
+        expect(e.answer, '${a * b}', reason: e.id);
+        expect(e.options.where((o) => o == e.answer).length, 1, reason: e.id);
+        expect(e.steps.length, greaterThanOrEqualTo(3), reason: e.id);
+      }
+      expect(threeByTwo, 6);
+      expect(threeByThree, 6);
+    });
+
+    test('multiplying 4 digit numbers recomputes and stays in range', () {
+      final drills = drillsOf(GradeLevel.seven, 'Multiplying 4 digit numbers');
+      expect(drills.length, 12);
+      var fourByTwo = 0;
+      var fourByThree = 0;
+      for (final e in drills) {
+        final (a, b) = operandsOf(e);
+        expect(a, inInclusiveRange(1000, 9999), reason: e.id);
+        expect(b, inInclusiveRange(10, 999), reason: e.id);
+        if (b < 100) {
+          fourByTwo++;
+        } else {
+          fourByThree++;
+        }
+        expect(e.answerValue, (a * b).toDouble(), reason: e.id);
+        expect(e.answer, '${a * b}', reason: e.id);
+        expect(e.options.where((o) => o == e.answer).length, 1, reason: e.id);
+        expect(e.steps.length, greaterThanOrEqualTo(3), reason: e.id);
+      }
+      expect(fourByTwo, 6);
+      expect(fourByThree, 6);
+      // Justin's example size is in the topic.
+      expect(
+        drills.any((e) => e.question == 'What is 3176 × 249?'),
+        isTrue,
+      );
+    });
+
+    test('long division recomputes quotients and remainders', () {
+      final drills = drillsOf(GradeLevel.six, 'Long division');
+      expect(drills.length, 12);
+      var exact = 0;
+      var withRemainder = 0;
+      var threeDigit = 0;
+      var fourDigit = 0;
+      for (final e in drills) {
+        final (a, b) = operandsOf(e);
+        expect(a, inInclusiveRange(100, 9999), reason: e.id);
+        expect(b, inInclusiveRange(10, 99), reason: e.id);
+        if (a < 1000) {
+          threeDigit++;
+        } else {
+          fourDigit++;
+        }
+        final q = a ~/ b;
+        final r = a % b;
+        expect(e.answerValue, q.toDouble(), reason: e.id);
+        if (r == 0) {
+          exact++;
+          expect(e.answer, '$q', reason: e.id);
+        } else {
+          withRemainder++;
+          expect(e.answer, '$q remainder $r', reason: e.id);
+        }
+        expect(e.options.where((o) => o == e.answer).length, 1, reason: e.id);
+        expect(e.steps.length, greaterThanOrEqualTo(4), reason: e.id);
+      }
+      expect(threeDigit, 6);
+      expect(fourDigit, 6);
+      expect(exact, greaterThan(0));
+      expect(withRemainder, greaterThan(0));
+      // Justin's example size is in the topic.
+      expect(
+        drills.any((e) => e.question == 'What is 8355 ÷ 68?'),
+        isTrue,
+      );
+    });
+
+    test('new topics have lessons with big number examples', () {
+      final mult3 = lessonExample(
+        lessonFor(GradeLevel.six, 'Multiplying 3 digit numbers')!,
+      );
+      expect(mult3.question, 'What is 486 × 37?');
+      final mult4 = lessonExample(
+        lessonFor(GradeLevel.seven, 'Multiplying 4 digit numbers')!,
+      );
+      expect(mult4.question, 'What is 3176 × 249?');
+      final longDiv = lessonExample(
+        lessonFor(GradeLevel.six, 'Long division')!,
+      );
+      expect(longDiv.question, 'What is 5472 ÷ 36?');
     });
   });
 

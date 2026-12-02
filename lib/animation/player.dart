@@ -169,12 +169,15 @@ class _WorkedExamplePlayerState extends State<WorkedExamplePlayer> {
               value: (_index + 1) / frames.length,
             ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
               children: [
                 for (var i = 0; i < frames.length; i++)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 3,
+                      vertical: 2,
+                    ),
                     child: GestureDetector(
                       onTap: () => _jumpTo(i),
                       child: Container(

@@ -48,6 +48,7 @@ List<MathExercise> get grade7ExtraDrills => [
       ..._dilationMore(),
       ..._exchangeMore(),
       ..._interestBorrowMore(),
+      ..._mult4Digit(),
     ];
 
 List<MathExercise> _wholeNumbers1b() {
@@ -2391,6 +2392,47 @@ List<MathExercise> _interestBorrowMore() {
         options: strOptions(items[i].$2, items[i].$4.sublist(1), 'g7ib${i + 5}'),
         steps: items[i].$5,
         hint: 'Turn the percent into a decimal first.',
+      ),
+  ];
+}
+
+List<MathExercise> _mult4Digit() {
+  const items = [
+    (3176, 249),
+    (2456, 38),
+    (3729, 47),
+    (2458, 376),
+    (5184, 26),
+    (5294, 183),
+    (6937, 54),
+    (6735, 428),
+    (4265, 73),
+    (4817, 596),
+    (8512, 69),
+    (9263, 354),
+  ];
+  return [
+    for (var i = 0; i < items.length; i++)
+      drill(
+        id: 'g7m4${i + 1}',
+        grade: GradeLevel.seven,
+        strand: Strand.number,
+        topic: 'Multiplying 4 digit numbers',
+        question: 'What is ${items[i].$1} × ${items[i].$2}?',
+        answerValue: (items[i].$1 * items[i].$2).toDouble(),
+        options: numOptions(
+          (items[i].$1 * items[i].$2).toDouble(),
+          [
+            10,
+            -10,
+            100,
+            -100,
+            -(items[i].$1 * (items[i].$2 % 10)).toDouble(),
+          ],
+          'g7m4${i + 1}',
+        ),
+        steps: multStepsBig(items[i].$1, items[i].$2),
+        hint: 'Multiply by the ones, then the tens, then the hundreds, and add the parts. Line the parts up by place value.',
       ),
   ];
 }

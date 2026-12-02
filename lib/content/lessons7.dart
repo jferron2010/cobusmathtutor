@@ -277,4 +277,11 @@ List<Lesson> get grade7Lessons => [
         explanation:
             'Loans charge different interest rates. To compare them, work out the total interest each loan would cost over the same time. The loan with the lower total cost is the better deal, even if the monthly payments look similar.',
       ),
+      const Lesson(
+        grade: GradeLevel.seven,
+        strand: Strand.number,
+        topic: 'Multiplying 4 digit numbers',
+        explanation:
+            'A 4 digit multiplication works the same way as a 3 digit one, with one more part. Multiply by the ones, then the tens, then the hundreds, and add the three parts together. Line every part up by place value so the ones sit under the ones and the tens under the tens.',
+      ),
     ];

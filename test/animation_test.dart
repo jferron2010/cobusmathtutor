@@ -14,8 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('animated worked examples for every topic', () {
-    test('all 114 lessons build an animation with at least 2 frames', () {
-      expect(allLessons.length, 114);
+    test('all 117 lessons build an animation with at least 2 frames', () {
+      expect(allLessons.length, 117);
       for (final lesson in allLessons) {
         final ex = lessonExample(lesson);
         final anim = buildAnimation(ex);
@@ -43,7 +43,7 @@ void main() {
         final anim = buildAnimation(lessonExample(lesson));
         counts[anim.kind] = (counts[anim.kind] ?? 0) + 1;
       }
-      expect(counts.values.fold(0, (a, b) => a + b), 114);
+      expect(counts.values.fold(0, (a, b) => a + b), 117);
       // Diagrams, not just working lines, carry most topics.
       final diagrams = (counts[AnimKind.column] ?? 0) +
           (counts[AnimKind.bars] ?? 0) +
@@ -123,9 +123,9 @@ void main() {
   });
 
   group('second animated worked example, another way to solve it', () {
-    test('all 114 lessons build a second animation with at least 2 frames',
+    test('all 117 lessons build a second animation with at least 2 frames',
         () {
-      expect(allLessons.length, 114);
+      expect(allLessons.length, 117);
       for (final lesson in allLessons) {
         final ex = lessonExample(lesson);
         final anim = buildSecondAnimation(ex);
@@ -175,7 +175,7 @@ void main() {
         final anim = buildSecondAnimation(lessonExample(lesson));
         counts[anim.kind] = (counts[anim.kind] ?? 0) + 1;
       }
-      expect(counts.values.fold(0, (a, b) => a + b), 114);
+      expect(counts.values.fold(0, (a, b) => a + b), 117);
       // Number lines and working lines carry the second methods.
       expect(counts[AnimKind.numberLine] ?? 0, greaterThanOrEqualTo(20),
           reason: counts.toString());
@@ -222,6 +222,79 @@ void main() {
             ),
         isTrue,
       );
+    });
+
+    test('big multiplication stacks partial products with carries', () {
+      final lesson =
+          lessonFor(GradeLevel.seven, 'Multiplying 4 digit numbers')!;
+      final anim = buildAnimation(lessonExample(lesson));
+      expect(anim.kind, AnimKind.column);
+      final first = anim.frames.first.visual as ColumnVisual;
+      expect(first.rows[0].map((c) => c.ch).join().trim(), '3176');
+      expect(first.rows[1].map((c) => c.ch).join().trim(), '×249');
+      // A partial product frame shows the carries from 3176 × 9.
+      final carryFrame = anim.frames.firstWhere(
+        (f) =>
+            f.visual is ColumnVisual &&
+            (f.visual as ColumnVisual).rows.first.any(
+                  (c) => c.style == CellStyle.carry && c.ch == '5',
+                ),
+      );
+      final carryVisual = carryFrame.visual as ColumnVisual;
+      expect(
+        carryVisual.rows.map((r) => r.map((c) => c.ch).join().trim()),
+        contains('28584'),
+      );
+      final last = anim.frames.last.visual as ColumnVisual;
+      final lastRows =
+          last.rows.map((r) => r.map((c) => c.ch).join().trim()).toList();
+      expect(lastRows, contains('28584'));
+      expect(lastRows, contains('127040'));
+      expect(lastRows, contains('635200'));
+      expect(lastRows.last, '790824');
+      expect(anim.frames.last.caption, contains('790824'));
+    });
+
+    test('long division first method lays out the bracket working', () {
+      final lesson = lessonFor(GradeLevel.six, 'Long division')!;
+      final anim = buildAnimation(lessonExample(lesson));
+      expect(anim.kind, AnimKind.column);
+      final last = anim.frames.last.visual as ColumnVisual;
+      expect(last.rows.first.map((c) => c.ch).join().trim(), '152');
+      expect(
+        last.rows.map((r) => r.map((c) => c.ch).join().trim()),
+        contains('36)5472'),
+      );
+      expect(anim.frames.last.caption, '72 − 72 = 0. 5472 ÷ 36 = 152.');
+    });
+
+    test('box model second method adds the boxes to the answer', () {
+      final lesson =
+          lessonFor(GradeLevel.seven, 'Multiplying 4 digit numbers')!;
+      final anim = buildSecondAnimation(lessonExample(lesson));
+      expect(anim.kind, AnimKind.lines);
+      final last = anim.frames.last.visual as LinesVisual;
+      expect(last.lines, contains('3000 × 200 = 600000.'));
+      expect(last.lines, contains('6 × 9 = 54.'));
+      expect(
+        anim.frames.last.caption,
+        'All the boxes add to 790824, so 3176 × 249 = 790824.',
+      );
+    });
+
+    test('chunking second method takes away place value chunks', () {
+      final lesson = lessonFor(GradeLevel.six, 'Long division')!;
+      final anim = buildSecondAnimation(lessonExample(lesson));
+      expect(anim.kind, AnimKind.column);
+      expect(
+        anim.frames.any(
+          (f) => f.caption.startsWith('36 × 100 = 3600.'),
+        ),
+        isTrue,
+      );
+      final last = anim.frames.last.visual as ColumnVisual;
+      expect(last.note, '152 in all');
+      expect(anim.frames.last.caption, contains('152'));
     });
 
     test('integer chips second method cancels pairs', () {
@@ -315,6 +388,44 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull,
               reason: '$topic frame ${i + 1}');
+        }
+      }
+    });
+
+    testWidgets('big number players fit a narrow phone screen',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 700);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final topics = <(GradeLevel, String)>[
+        (GradeLevel.six, 'Multiplying 3 digit numbers'),
+        (GradeLevel.six, 'Long division'),
+        (GradeLevel.seven, 'Multiplying 4 digit numbers'),
+      ];
+      for (final (grade, topic) in topics) {
+        final ex = lessonExample(lessonFor(grade, topic)!);
+        for (final anim in [buildAnimation(ex), buildSecondAnimation(ex)]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: WorkedExamplePlayer(
+                    example: anim,
+                    question: ex.question,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: topic);
+          for (var i = 1; i < anim.frames.length; i++) {
+            await tester.tap(find.byTooltip('Step forward'));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull,
+                reason: '$topic frame ${i + 1}');
+          }
         }
       }
     });

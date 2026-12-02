@@ -47,6 +47,8 @@ List<MathExercise> get grade6ExtraDrills => [
       ..._anglesMore(),
       ..._interestMore(),
       ..._goalsMore(),
+      ..._mult3Digit(),
+      ..._longDivision(),
     ];
 
 List<MathExercise> _placeValue1m() {
@@ -2176,6 +2178,95 @@ List<MathExercise> _goalsMore() {
         options: strOptions(items[i].$2, items[i].$4.sublist(1), 'g6goal${i + 5}'),
         steps: items[i].$5,
         hint: 'Work out what happens each week or month first.',
+      ),
+  ];
+}
+
+List<MathExercise> _mult3Digit() {
+  const items = [
+    (486, 37),
+    (317, 249),
+    (257, 46),
+    (428, 356),
+    (634, 28),
+    (563, 274),
+    (379, 54),
+    (691, 385),
+    (512, 63),
+    (254, 467),
+    (745, 29),
+    (836, 192),
+  ];
+  return [
+    for (var i = 0; i < items.length; i++)
+      drill(
+        id: 'g6m3${i + 1}',
+        grade: GradeLevel.six,
+        strand: Strand.number,
+        topic: 'Multiplying 3 digit numbers',
+        question: 'What is ${items[i].$1} × ${items[i].$2}?',
+        answerValue: (items[i].$1 * items[i].$2).toDouble(),
+        options: numOptions(
+          (items[i].$1 * items[i].$2).toDouble(),
+          [
+            10,
+            -10,
+            100,
+            -100,
+            -(items[i].$1 * (items[i].$2 % 10)).toDouble(),
+          ],
+          'g6m3${i + 1}',
+        ),
+        steps: multStepsBig(items[i].$1, items[i].$2),
+        hint: 'Multiply by the ones, then the tens, then the hundreds, and add the parts.',
+      ),
+  ];
+}
+
+List<MathExercise> _longDivision() {
+  const items = [
+    (5472, 36),
+    (672, 24),
+    (855, 19),
+    (8355, 68),
+    (936, 36),
+    (745, 23),
+    (6912, 48),
+    (689, 17),
+    (9234, 27),
+    (527, 14),
+    (7854, 63),
+    (4608, 24),
+  ];
+  return [
+    for (var i = 0; i < items.length; i++)
+      drill(
+        id: 'g6ld${i + 1}',
+        grade: GradeLevel.six,
+        strand: Strand.number,
+        topic: 'Long division',
+        question: 'What is ${items[i].$1} ÷ ${items[i].$2}?',
+        answerValue: (items[i].$1 ~/ items[i].$2).toDouble(),
+        answerText: items[i].$1 % items[i].$2 == 0
+            ? '${items[i].$1 ~/ items[i].$2}'
+            : '${items[i].$1 ~/ items[i].$2} remainder ${items[i].$1 % items[i].$2}',
+        options: items[i].$1 % items[i].$2 == 0
+            ? numOptions(
+                (items[i].$1 ~/ items[i].$2).toDouble(),
+                [1, -1, 10, -10, 2],
+                'g6ld${i + 1}',
+              )
+            : strOptions(
+                '${items[i].$1 ~/ items[i].$2} remainder ${items[i].$1 % items[i].$2}',
+                [
+                  '${items[i].$1 ~/ items[i].$2} remainder ${items[i].$1 % items[i].$2 + 1}',
+                  '${items[i].$1 ~/ items[i].$2 + 1} remainder ${items[i].$1 % items[i].$2}',
+                  '${items[i].$1 ~/ items[i].$2 - 1} remainder ${items[i].$1 % items[i].$2}',
+                ],
+                'g6ld${i + 1}',
+              ),
+        steps: longDivSteps(items[i].$1, items[i].$2),
+        hint: 'Divide, multiply, subtract, bring down. Repeat until no digits are left.',
       ),
   ];
 }

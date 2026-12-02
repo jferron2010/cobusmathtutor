@@ -163,6 +163,99 @@ List<String> multSteps2x2(int a, int b) {
   ];
 }
 
+/// Steps for multiplying a big whole number by a 2 or 3 digit
+/// number, using partial products: multiply by the ones, then
+/// the tens, then the hundreds, and add the parts. A zero digit
+/// in the second number is skipped, since its part is zero.
+/// The last step states the answer.
+List<String> multStepsBig(int a, int b) {
+  const placeNames = ['ones', 'tens', 'hundreds'];
+  final steps = <String>[];
+  final parts = <int>[];
+  var rest = b;
+  var place = 1;
+  var placeIndex = 0;
+  while (rest > 0) {
+    final digit = rest % 10;
+    if (digit != 0) {
+      final part = a * digit * place;
+      parts.add(part);
+      steps.add(
+        'Multiply $a by the ${placeNames[placeIndex]} in $b: $a × ${digit * place} = $part.',
+      );
+    }
+    rest ~/= 10;
+    place *= 10;
+    placeIndex++;
+  }
+  steps.add(
+    'Add the parts: ${parts.join(' + ')} = ${a * b}, so $a × $b = ${a * b}.',
+  );
+  return steps;
+}
+
+/// Steps for long division: divide, multiply, subtract, bring
+/// down, one quotient digit at a time. Works with or without a
+/// remainder. The last step states the answer.
+List<String> longDivSteps(int dividend, int divisor) {
+  final q = dividend ~/ divisor;
+  final r = dividend % divisor;
+  final digits = dividend.toString().split('').map(int.parse).toList();
+  final steps = <String>[];
+  var partial = 0;
+  var started = false;
+  for (var i = 0; i < digits.length; i++) {
+    partial = partial * 10 + digits[i];
+    final isLast = i == digits.length - 1;
+    if (!started && partial < divisor) {
+      if (isLast) {
+        steps.add(
+          '$dividend is less than $divisor, so $dividend ÷ $divisor = 0 remainder $dividend.',
+        );
+      } else {
+        steps.add(
+          '$partial is less than $divisor, so look at the first ${i + 2} digits, ${partial * 10 + digits[i + 1]}.',
+        );
+      }
+      continue;
+    }
+    started = true;
+    final digitQ = partial ~/ divisor;
+    final product = digitQ * divisor;
+    final remainder = partial - product;
+    if (digitQ == 0) {
+      steps.add(
+        '$divisor does not go into $partial, so write 0 in the answer.',
+      );
+    } else {
+      steps.add(
+        '$divisor goes into $partial $digitQ ${digitQ == 1 ? 'time' : 'times'}. $digitQ × $divisor = $product.',
+      );
+    }
+    if (isLast) {
+      if (r == 0) {
+        steps.add(
+          '$partial $minus $product = 0. $dividend ÷ $divisor = $q.',
+        );
+      } else if (digitQ == 0) {
+        steps.add(
+          '$partial is left over, and it is less than $divisor, so $dividend ÷ $divisor = $q remainder $r.',
+        );
+      } else {
+        steps.add(
+          '$partial $minus $product = $remainder. $dividend ÷ $divisor = $q remainder $r.',
+        );
+      }
+    } else {
+      steps.add(
+        '$partial $minus $product = $remainder. Bring down the ${digits[i + 1]} to make ${remainder * 10 + digits[i + 1]}.',
+      );
+    }
+    partial = remainder;
+  }
+  return steps;
+}
+
 /// Steps for dividing by chunking: take away big multiples of the
 /// divisor first, then the rest. Works with or without a remainder.
 /// The last step states the answer.

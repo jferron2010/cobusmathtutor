@@ -277,4 +277,18 @@ List<Lesson> get grade6Lessons => [
         explanation:
             'A saving goal is an amount you want to reach by a certain time. Divide the goal by the number of weeks or months you have to find how much to save each time. Saving a little every week adds up.',
       ),
+      const Lesson(
+        grade: GradeLevel.six,
+        strand: Strand.number,
+        topic: 'Multiplying 3 digit numbers',
+        explanation:
+            'Multiply in parts. First multiply the 3 digit number by the ones, then by the tens, then by the hundreds. Write each part under the line, lined up by place value, and add the parts together. The parts are called partial products.',
+      ),
+      const Lesson(
+        grade: GradeLevel.six,
+        strand: Strand.number,
+        topic: 'Long division',
+        explanation:
+            'Long division works one digit at a time. Divide to find the next digit of the answer, multiply, subtract, then bring down the next digit. Repeat until no digits are left to bring down. What is left over at the end, if it is smaller than the divisor, is the remainder.',
+      ),
     ];

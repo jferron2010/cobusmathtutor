@@ -15,9 +15,9 @@ List<String> _names(List<TopicEntry> entries) =>
 
 void main() {
   group('search matching', () {
-    test('covers all 114 lesson topics plus word problem topics', () {
+    test('covers all 117 lesson topics plus word problem topics', () {
       final entries = allTopicEntries();
-      expect(entries.where((e) => !e.isWordProblem).length, 114);
+      expect(entries.where((e) => !e.isWordProblem).length, 117);
       expect(entries.where((e) => e.isWordProblem).length, 24);
     });
 
@@ -80,6 +80,55 @@ void main() {
         average.any((e) => e.topic == 'Mean, median, and mode'),
         isTrue,
       );
+    });
+
+    test('bigger number topics are findable by teacher words', () {
+      final longDivision = searchTopics('long division');
+      expect(longDivision.first.topic, 'Long division');
+      expect(longDivision.first.grade, GradeLevel.six);
+
+      final fourDigit = searchTopics('4 digit');
+      expect(
+        fourDigit.any((e) => e.topic == 'Multiplying 4 digit numbers'),
+        isTrue,
+      );
+
+      final fourWords = searchTopics('four digit');
+      expect(
+        fourWords.any((e) => e.topic == 'Multiplying 4 digit numbers'),
+        isTrue,
+      );
+
+      final threeDigit = searchTopics('3 digit');
+      expect(
+        threeDigit.any((e) => e.topic == 'Multiplying 3 digit numbers'),
+        isTrue,
+      );
+
+      final threeWords = searchTopics('three digit');
+      expect(
+        threeWords.any((e) => e.topic == 'Multiplying 3 digit numbers'),
+        isTrue,
+      );
+
+      final longMult = searchTopics('long multiplication');
+      expect(
+        longMult.any((e) => e.topic == 'Multiplying 3 digit numbers'),
+        isTrue,
+      );
+      expect(
+        longMult.any((e) => e.topic == 'Multiplying 4 digit numbers'),
+        isTrue,
+      );
+
+      final bigMult = searchTopics('big multiplication');
+      expect(
+        bigMult.any((e) => e.topic == 'Multiplying 4 digit numbers'),
+        isTrue,
+      );
+
+      final bigDiv = searchTopics('big division');
+      expect(bigDiv.any((e) => e.topic == 'Long division'), isTrue);
     });
 
     test('strand name finds only that strand', () {

@@ -672,6 +672,191 @@ AnimatedExample _columnDivChunk(MathExercise ex) {
   return AnimatedExample(frames: frames, kind: AnimKind.column, answer: ex.answer);
 }
 
+/// Column multiplication for a 3 or 4 digit number times a 2
+/// or 3 digit number, the standard algorithm: one partial
+/// product row per place of the second number, stacked under
+/// the line, with the carries from each single digit
+/// multiplication shown small above the top number. The last
+/// frame adds the partial products.
+AnimatedExample _columnMultBig(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '×') return _linesAnimation(ex);
+  final a = parsed.a.toInt();
+  final b = parsed.b.toInt();
+  final sa = a.toString();
+  final sb = b.toString();
+  final answer = a * b;
+  // Partial products, ones place first, skipping zero digits.
+  final partials = <({int placeIndex, int digit, int value})>[];
+  var rest = b;
+  var place = 1;
+  var placeIndex = 0;
+  while (rest > 0) {
+    final digit = rest % 10;
+    if (digit != 0) {
+      partials.add((placeIndex: placeIndex, digit: digit, value: a * digit * place));
+    }
+    rest ~/= 10;
+    place *= 10;
+    placeIndex++;
+  }
+  if (partials.isEmpty) return _linesAnimation(ex);
+  final width = [
+        sa.length,
+        sb.length + 1,
+        answer.toString().length,
+        for (final p in partials) p.value.toString().length,
+      ].reduce((x, y) => x > y ? x : y) +
+      1;
+  final top = _pad(sa, width);
+  final bottom = _pad('×$sb', width);
+
+  // The carry row for multiplying a by one digit: each carry
+  // sits small above the column that receives it.
+  String carryRowFor(int digit) {
+    final chars = List.filled(width, ' ');
+    var carryIn = 0;
+    for (var i = 0; i < sa.length; i++) {
+      final d = int.parse(sa[sa.length - 1 - i]);
+      final carryOut = (d * digit + carryIn) ~/ 10;
+      if (carryOut > 0 && i + 1 < sa.length) {
+        chars[width - 1 - (i + 1)] = '$carryOut';
+      }
+      carryIn = carryOut;
+    }
+    return chars.join();
+  }
+
+  final frames = <AnimFrame>[];
+  frames.add(
+    AnimFrame(
+      caption: 'Line the numbers up, ones under ones.',
+      visual: ColumnVisual(
+        rows: [_cells(top), _cells(bottom)],
+        underlineAfter: 1,
+      ),
+    ),
+  );
+  final partialRows = <List<AnimCell>>[];
+  for (var k = 0; k < partials.length; k++) {
+    final p = partials[k];
+    partialRows.add(_cells(_pad(p.value.toString(), width)));
+    final carryChars = carryRowFor(p.digit);
+    final hasCarry = carryChars.trim().isNotEmpty;
+    final rows = <List<AnimCell>>[
+      if (hasCarry)
+        _cells(
+          carryChars,
+          carries: {
+            for (var i = 0; i < width; i++)
+              if (carryChars[i] != ' ') i,
+          },
+        ),
+      _cells(top),
+      _cells(bottom, highlight: width - 1 - p.placeIndex),
+      ...partialRows,
+    ];
+    frames.add(
+      AnimFrame(
+        caption: k < ex.steps.length ? ex.steps[k] : ex.steps.last,
+        visual: ColumnVisual(
+          rows: rows,
+          underlineAfter: hasCarry ? 2 : 1,
+        ),
+      ),
+    );
+  }
+  final finalRows = <List<AnimCell>>[
+    _cells(top),
+    _cells(bottom),
+    ...partialRows,
+    if (partials.length > 1) _cells(_pad(answer.toString(), width)),
+  ];
+  frames.add(
+    AnimFrame(
+      caption: ex.steps.last,
+      visual: ColumnVisual(
+        rows: finalRows,
+        underlineAfter: 1,
+        underlineAfter2: partials.length > 1 ? finalRows.length - 2 : -1,
+      ),
+    ),
+  );
+  return AnimatedExample(frames: frames, kind: AnimKind.column, answer: ex.answer);
+}
+
+/// Column division by chunking with partial quotients sized
+/// by place value: take away hundreds of the divisor first,
+/// then tens, then ones. Each chunk is one row under the
+/// line, with a running count of how many times the divisor
+/// was taken away.
+AnimatedExample _columnDivChunkBig(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '÷') return _linesAnimation(ex);
+  final dividend = parsed.a.toInt();
+  final divisor = parsed.b.toInt();
+  if (divisor <= 0 || dividend <= 0) return _linesAnimation(ex);
+  final chunks = <(int, int)>[];
+  var left = dividend;
+  var done = 0;
+  while (left >= divisor) {
+    final q = left ~/ divisor;
+    var place = 1;
+    var lead = q;
+    while (lead >= 10) {
+      lead ~/= 10;
+      place *= 10;
+    }
+    final chunk = lead * place;
+    chunks.add((chunk, chunk * divisor));
+    left -= chunk * divisor;
+    done += chunk;
+  }
+  if (chunks.isEmpty) return _linesAnimation(ex);
+  final width = dividend.toString().length + 2;
+  final frames = <AnimFrame>[];
+  frames.add(
+    AnimFrame(
+      caption: 'Take away big chunks of $divisor.',
+      visual: ColumnVisual(
+        rows: [_cells(_pad(dividend.toString(), width))],
+      ),
+    ),
+  );
+  final rows = <List<AnimCell>>[_cells(_pad(dividend.toString(), width))];
+  var taken = 0;
+  var before = dividend;
+  for (var i = 0; i < chunks.length; i++) {
+    taken += chunks[i].$1;
+    final after = before - chunks[i].$2;
+    rows.add(_cells(_pad('−${chunks[i].$2}', width)));
+    rows.add(_cells(_pad(after.toString(), width)));
+    frames.add(
+      AnimFrame(
+        caption:
+            '$divisor × ${chunks[i].$1} = ${chunks[i].$2}. Take that away: $before $minus ${chunks[i].$2} = $after.',
+        visual: ColumnVisual(
+          rows: List.of(rows),
+          underlineAfter: rows.length - 2,
+          note: '$taken in all so far',
+        ),
+      ),
+    );
+    before = after;
+  }
+  frames.add(
+    AnimFrame(
+      caption: ex.steps.last,
+      visual: ColumnVisual(
+        rows: List.of(rows),
+        underlineAfter: rows.length - 2,
+        note: '$done in all',
+      ),
+    ),
+  );
+  return AnimatedExample(frames: frames, kind: AnimKind.column, answer: ex.answer);
+}
+
 /// Dot groups for multiplication and division facts. Groups
 /// appear one at a time with a running count.
 AnimatedExample _dotsFacts(MathExercise ex, bool multiply) {
@@ -2771,6 +2956,10 @@ AnimatedExample? _buildForTopic(MathExercise ex) {
       return _barsDivideByFraction(ex);
     case '6 Multiplying decimals':
       return _columnMultDecimal(ex);
+    case '6 Multiplying 3 digit numbers':
+      return _columnMultBig(ex);
+    case '6 Long division':
+      return _columnLongDiv(ex);
     case '6 Fractions with unlike denominators':
       return _barsAddFractions(ex);
     case '6 Whole numbers to 1,000,000':
@@ -2883,6 +3072,8 @@ AnimatedExample? _buildForTopic(MathExercise ex) {
       return _barsDivideFractions(ex);
     case '7 Multiplying and dividing decimals':
       return _columnMultDecimal(ex);
+    case '7 Multiplying 4 digit numbers':
+      return _columnMultBig(ex);
     case '7 Percent increase and decrease':
       return _barsPercentIncrease(ex, 80, 25);
     case '7 Patterns with integers':
@@ -3049,6 +3240,10 @@ AnimatedExample? _buildSecondForTopic(MathExercise ex) {
       return _lineDivideByFraction(ex);
     case '6 Multiplying decimals':
       return _lineMultDecimal(ex);
+    case '6 Multiplying 3 digit numbers':
+      return _linesBoxModel(ex);
+    case '6 Long division':
+      return _columnDivChunkBig(ex);
     case '6 Fractions with unlike denominators':
       return _lineFractionAdd(ex);
     case '6 Whole numbers to 1,000,000':
@@ -3162,6 +3357,8 @@ AnimatedExample? _buildSecondForTopic(MathExercise ex) {
       return _lineDivideFractions(ex);
     case '7 Multiplying and dividing decimals':
       return _lineMultDecimal(ex);
+    case '7 Multiplying 4 digit numbers':
+      return _linesBoxModel(ex);
     case '7 Percent increase and decrease':
       return _linesPercentIncrease2(ex);
     case '7 Patterns with integers':
@@ -4051,6 +4248,49 @@ AnimatedExample _gridAreaModel(MathExercise ex) {
     );
   }
   return AnimatedExample(frames: frames, kind: AnimKind.grid, answer: ex.answer);
+}
+
+/// The box model for big multiplication: split both numbers
+/// into place value parts, multiply every pair of parts as
+/// one box of the rectangle, then add the boxes row by row.
+/// A different way from the stacked partial products.
+AnimatedExample _linesBoxModel(MathExercise ex) {
+  final parsed = _binary(ex.question);
+  if (parsed == null || parsed.op != '×') return _linesAnimation(ex);
+  final a = parsed.a.toInt();
+  final b = parsed.b.toInt();
+  final aParts = _placeParts(a);
+  final bParts = _placeParts(b);
+  if (aParts.isEmpty || bParts.isEmpty) return _linesAnimation(ex);
+
+  String joinParts(List<int> parts) {
+    if (parts.length == 1) return '${parts.single}';
+    if (parts.length == 2) return '${parts[0]} and ${parts[1]}';
+    final head = parts.sublist(0, parts.length - 1).join(', ');
+    return '$head, and ${parts.last}';
+  }
+
+  final lines = <String>[
+    'Split $a into ${joinParts(aParts)}.',
+    'Split $b into ${joinParts(bParts)}.',
+  ];
+  var total = 0;
+  for (final aPart in aParts) {
+    var rowSum = 0;
+    for (final bPart in bParts) {
+      final box = aPart * bPart;
+      rowSum += box;
+      lines.add('$aPart × $bPart = $box.');
+    }
+    if (total == 0) {
+      lines.add('The $aPart boxes add to $rowSum.');
+    } else {
+      lines.add('Add the $aPart boxes: $total + $rowSum = ${total + rowSum}.');
+    }
+    total += rowSum;
+  }
+  lines.add('All the boxes add to $total, so $a × $b = $total.');
+  return _customLines(lines, ex.answer);
 }
 
 /// Long division the way it looks on paper: the quotient on

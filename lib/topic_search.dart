@@ -167,6 +167,11 @@ const Map<String, String> _topicKeywords = {
   'Division facts': 'divide sharing times tables',
   'Multiplying 2 digit numbers': 'multiply times product',
   'Dividing 3 digit numbers': 'long division divide quotient',
+  'Multiplying 3 digit numbers':
+      'long multiplication multiply times product three digit big',
+  'Multiplying 4 digit numbers':
+      'long multiplication multiply times product four digit big',
+  'Long division': 'divide quotient remainder big two digit divisor',
   'Adding decimals': 'plus money',
   'Subtracting decimals': 'minus take away',
   'Multiplying decimals': 'times',
