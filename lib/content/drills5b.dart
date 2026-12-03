@@ -878,7 +878,7 @@ List<MathExercise> _inequalities5() {
       [
         'Put 6 in place of x: 6 + 5 = 11.',
         '11 is less than 12, so 6 works. 7 + 5 = 12, and 12 is not less than 12.',
-        'Only 6 makes x + 5 < 12 true.',
+        '6 makes x + 5 < 12 true.',
       ],
     ),
     (
@@ -889,7 +889,7 @@ List<MathExercise> _inequalities5() {
       [
         'Put 8 in place of x: 8 $minus 3 = 5.',
         '5 is greater than 4, so 8 works. 7 $minus 3 = 4, and 4 is not greater than 4.',
-        'Only 8 makes x $minus 3 > 4 true.',
+        '8 makes x $minus 3 > 4 true.',
       ],
     ),
     (
@@ -900,7 +900,7 @@ List<MathExercise> _inequalities5() {
       [
         'Put 6 in place of x: 2 × 6 = 12.',
         '12 is less than 14, so 6 works. 2 × 7 = 14, and 14 is not less than 14.',
-        'Only 6 makes 2x < 14 true.',
+        '6 makes 2x < 14 true.',
       ],
     ),
     (
@@ -911,7 +911,7 @@ List<MathExercise> _inequalities5() {
       [
         'Put 7 in place of x: 7 + 8 = 15.',
         '15 is less than 16, so 7 works. 8 + 8 = 16, and 16 is not less than 16.',
-        'Only 7 makes x + 8 < 16 true.',
+        '7 makes x + 8 < 16 true.',
       ],
     ),
     (
@@ -922,7 +922,7 @@ List<MathExercise> _inequalities5() {
       [
         'Put 10 in place of x: 10 $minus 6 = 4.',
         '4 is less than 5, so 10 works. 11 $minus 6 = 5, and 5 is not less than 5.',
-        'Only 10 makes x $minus 6 < 5 true.',
+        '10 makes x $minus 6 < 5 true.',
       ],
     ),
     (
@@ -933,7 +933,7 @@ List<MathExercise> _inequalities5() {
       [
         'Put 6 in place of x: 3 × 6 = 18.',
         '18 is greater than 15, so 6 works. 3 × 5 = 15, and 15 is not greater than 15.',
-        'Only 6 makes 3x > 15 true.',
+        '6 makes 3x > 15 true.',
       ],
     ),
     (
@@ -944,7 +944,7 @@ List<MathExercise> _inequalities5() {
       [
         'Put 4 in place of x: 4 + 4 = 8.',
         '8 is less than 9, so 4 works. 5 + 4 = 9, and 9 is not less than 9.',
-        'Only 4 makes x + 4 < 9 true.',
+        '4 makes x + 4 < 9 true.',
       ],
     ),
     (
@@ -955,7 +955,7 @@ List<MathExercise> _inequalities5() {
       [
         'Put 9 in place of x: 9 $minus 2 = 7.',
         '7 is greater than 6, so 9 works. 8 $minus 2 = 6, and 6 is not greater than 6.',
-        'Only 9 makes x $minus 2 > 6 true.',
+        '9 makes x $minus 2 > 6 true.',
       ],
     ),
   ];

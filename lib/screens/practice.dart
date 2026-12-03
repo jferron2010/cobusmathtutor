@@ -1,6 +1,8 @@
 // Practice screens: drills and word problems.
-// Every exercise shows its worked solution after answering,
-// right or wrong, because seeing the working is how the
+// Computation topics take a typed answer with one retry;
+// fractions topics and conceptual topics keep multiple
+// choice. Either way the worked solution shows once the
+// question resolves, because seeing the working is how the
 // maths sticks.
 
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import '../content/all.dart';
 import '../content/lessons.dart';
 import '../models.dart';
 import '../services.dart';
+import 'answer_panel.dart';
 import 'lesson.dart';
 import 'scratchpad.dart';
 
@@ -36,9 +39,6 @@ class DrillScreen extends StatefulWidget {
 class _DrillScreenState extends State<DrillScreen> {
   late final List<MathExercise> _items;
   int _index = 0;
-  String? _selected;
-  bool _answered = false;
-  bool _showHint = false;
 
   @override
   void initState() {
@@ -51,22 +51,13 @@ class _DrillScreenState extends State<DrillScreen> {
 
   MathExercise get _current => _items[_index];
 
-  Future<void> _answer(String choice) async {
-    if (_answered) return;
-    final correct = choice == _current.answer;
-    setState(() {
-      _selected = choice;
-      _answered = true;
-    });
+  Future<void> _record(bool correct) async {
     await widget.progress.recordAttempt(widget.strand.key, correct);
   }
 
   void _next() {
     setState(() {
       _index = (_index + 1) % _items.length;
-      _selected = null;
-      _answered = false;
-      _showHint = false;
     });
   }
 
@@ -97,68 +88,14 @@ class _DrillScreenState extends State<DrillScreen> {
           const SizedBox(height: 16),
           Scratchpad(key: ValueKey('scratchpad-$_index')),
           const SizedBox(height: 16),
-          for (final option in item.options)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: FilledButton.tonal(
-                onPressed: _answered ? null : () => _answer(option),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _answered && option == item.answer
-                      ? Colors.green.shade200
-                      : _answered && option == _selected
-                          ? Colors.red.shade200
-                          : null,
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.all(16),
-                ),
-                child: Text(option, style: const TextStyle(fontSize: 18)),
-              ),
-            ),
-          const SizedBox(height: 8),
-          if (!_answered)
-            TextButton(
-              onPressed: () => setState(() => _showHint = !_showHint),
-              child: Text(_showHint ? 'Hide hint' : 'Show a hint'),
-            ),
-          if (_showHint && !_answered)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(item.hint),
-              ),
-            ),
-          if (_answered) ...[
-            Card(
-              color: _selected == item.answer
-                  ? Colors.green.shade50
-                  : Colors.red.shade50,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _selected == item.answer
-                          ? 'Correct! Here is the working.'
-                          : 'Not quite. Here is the working.',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    for (final step in item.steps)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text('• $step'),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _next,
-              child: const Text('Next question'),
-            ),
-          ],
+          AnswerPanel(
+            key: ValueKey('answer-$_index'),
+            exercise: item,
+            nextLabel: 'Next question',
+            showAnswerInFeedback: false,
+            onResolved: _record,
+            onNext: _next,
+          ),
         ],
       ),
     );
@@ -270,10 +207,6 @@ class WordProblemScreen extends StatefulWidget {
 class _WordProblemScreenState extends State<WordProblemScreen> {
   late final List<MathExercise> _items;
   int _index = 0;
-  final _controller = TextEditingController();
-  bool _answered = false;
-  bool _correct = false;
-  bool _showHint = false;
 
   @override
   void initState() {
@@ -284,36 +217,17 @@ class _WordProblemScreenState extends State<WordProblemScreen> {
       final at = _items.indexWhere((e) => e.topic == startTopic);
       if (at >= 0) _index = at;
     }
-    _controller.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
   }
 
   MathExercise get _current => _items[_index];
 
-  Future<void> _check() async {
-    if (_answered) return;
-    final value = parseAnswer(_controller.text);
-    final correct =
-        value != null && (value - _current.answerValue).abs() < 0.011;
-    setState(() {
-      _answered = true;
-      _correct = correct;
-    });
+  Future<void> _record(bool correct) async {
     await widget.progress.recordAttempt(_current.strand.key, correct);
   }
 
   void _next() {
     setState(() {
       _index = (_index + 1) % _items.length;
-      _controller.clear();
-      _answered = false;
-      _correct = false;
-      _showHint = false;
     });
   }
 
@@ -344,68 +258,14 @@ class _WordProblemScreenState extends State<WordProblemScreen> {
           const SizedBox(height: 16),
           Scratchpad(key: ValueKey('scratchpad-$_index')),
           const SizedBox(height: 16),
-          TextField(
-            controller: _controller,
-            enabled: !_answered,
-            keyboardType: const TextInputType.numberWithOptions(
-              signed: true,
-              decimal: true,
-            ),
-            decoration: const InputDecoration(
-              labelText: 'Your answer',
-              hintText: 'Type a number',
-              border: OutlineInputBorder(),
-            ),
-            onSubmitted: (_) => _check(),
+          AnswerPanel(
+            key: ValueKey('answer-$_index'),
+            exercise: item,
+            nextLabel: 'Next problem',
+            showAnswerInFeedback: true,
+            onResolved: _record,
+            onNext: _next,
           ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _answered || _controller.text.isEmpty ? null : _check,
-            child: const Text('Check my answer'),
-          ),
-          const SizedBox(height: 8),
-          if (!_answered)
-            TextButton(
-              onPressed: () => setState(() => _showHint = !_showHint),
-              child: Text(_showHint ? 'Hide hint' : 'Show a hint'),
-            ),
-          if (_showHint && !_answered)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(item.hint),
-              ),
-            ),
-          if (_answered) ...[
-            Card(
-              color: _correct ? Colors.green.shade50 : Colors.red.shade50,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _correct
-                          ? 'Correct! The answer is ${item.answer}. Here is the working.'
-                          : 'Not quite. The answer is ${item.answer}. Here is the working.',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    for (final step in item.steps)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text('• $step'),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _next,
-              child: const Text('Next problem'),
-            ),
-          ],
         ],
       ),
     );

@@ -311,18 +311,6 @@ void main() {
   });
 
   group('number formatting', () {
-    test('fmtNum and parseAnswer round trip', () {
-      for (final value in [0.0, 5.0, -4.0, 3.5, 0.25, 282.6, 100.0, -11.0]) {
-        expect(parseAnswer(fmtNum(value)), value);
-      }
-      expect(parseAnswer('\$2'), 2.0);
-      expect(parseAnswer('−5'), -5.0);
-      expect(parseAnswer('-5'), -5.0);
-      expect(parseAnswer(''), isNull);
-      expect(parseAnswer('abc'), isNull);
-      expect(parseAnswer('1,000'), 1000.0);
-    });
-
     test('fmtNum writes whole numbers without a decimal point', () {
       expect(fmtNum(9.0), '9');
       expect(fmtNum(3.5), '3.5');

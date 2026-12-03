@@ -38,18 +38,6 @@ String fmtInt(int value) {
   return value < 0 ? '-$out'.replaceAll('-', minus) : out.toString();
 }
 
-/// Parse a typed answer. Accepts a plain hyphen or the Unicode minus,
-/// commas, a trailing dollar sign, and spaces.
-double? parseAnswer(String raw) {
-  var text = raw.trim().replaceAll(minus, '-').replaceAll(',', '');
-  text = text.replaceAll('\$', '').trim();
-  if (text.isEmpty) return null;
-  if (text.endsWith('.')) {
-    text = text.substring(0, text.length - 1);
-  }
-  return double.tryParse(text);
-}
-
 enum GradeLevel { five, six, seven }
 
 extension GradeLevelLabel on GradeLevel {
@@ -143,9 +131,11 @@ class Lesson {
   });
 }
 
-/// One maths exercise. Drills are multiple choice with four options.
-/// Word problems take a typed number answer. Every exercise carries
-/// a worked step by step solution, and the last step states the answer.
+/// One maths exercise. Computation topics take a typed answer;
+/// fractions topics and conceptual topics keep four multiple
+/// choice options. Word problems take a typed answer. Every
+/// exercise carries a worked step by step solution, and the
+/// last step states the answer.
 class MathExercise {
   final String id;
   final GradeLevel grade;

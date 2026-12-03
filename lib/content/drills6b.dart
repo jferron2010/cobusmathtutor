@@ -866,12 +866,12 @@ List<MathExercise> _inequalities6() {
         answerText: items[i].$4,
         options: strOptions(items[i].$4, items[i].$5.sublist(1), 'g6in${i + 1}'),
         steps: [
-          'Try the numbers one at a time.',
+          'Try a number in place of x and check it.',
           items[i].$2,
           items[i].$3,
-          'The number that works is ${items[i].$4}.',
+          '${items[i].$4} makes ${items[i].$1} true.',
         ],
-        hint: 'Put each number in place of x and check.',
+        hint: 'Put a number in place of x and check.',
       ),
   ];
 }

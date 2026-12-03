@@ -2,6 +2,8 @@
 // word problems right and wrong, and settings grade change.
 
 import 'package:cobus_math_tutor/main.dart';
+import 'package:cobus_math_tutor/models.dart';
+import 'package:cobus_math_tutor/screens/practice.dart';
 import 'package:cobus_math_tutor/screens/scratchpad.dart';
 import 'package:cobus_math_tutor/services.dart';
 import 'package:flutter/material.dart';
@@ -103,9 +105,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // 12 multiplication fact drills, starting with 7 × 8.
+    // Multiplication is a typed topic now: no options, type 56.
     expect(find.textContaining('Question 1 of 12'), findsOneWidget);
     expect(find.text('What is 7 × 8?'), findsOneWidget);
-    await tester.tap(find.text('56'));
+    expect(find.byKey(const Key('answerField')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('answerField')), '56');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Correct!'), findsOneWidget);
   });
@@ -192,7 +198,9 @@ void main() {
     );
 
     // Answer, then move on. The pad must be empty again.
-    await tester.tap(find.text('6237'));
+    await tester.enterText(find.byKey(const Key('answerField')), '6237');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next question'));
     await tester.pumpAndSettle();
@@ -212,14 +220,16 @@ void main() {
     expect(find.text('Clear'), findsOneWidget);
   });
 
-  testWidgets('drill accepts the right answer and shows the working', (tester) async {
+  testWidgets('drill accepts the right typed answer and shows the working', (tester) async {
     await _pumpHome(tester);
     await _tapTile(tester, 'Number');
     await _tapTile(tester, 'All topics');
 
     // First Grade 5 Number drill: 3456 + 2781 = 6237.
     expect(find.text('What is 3456 + 2781?'), findsOneWidget);
-    await tester.tap(find.text('6237'));
+    await tester.enterText(find.byKey(const Key('answerField')), '6237');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Correct!'), findsOneWidget);
     expect(find.textContaining('3456 + 2781 = 6237.'), findsOneWidget);
@@ -230,16 +240,87 @@ void main() {
     expect(find.textContaining('Question 2 of'), findsOneWidget);
   });
 
-  testWidgets('drill rejects a wrong answer and still shows the working', (tester) async {
+  testWidgets('typed drill gives one retry, then shows the working', (tester) async {
     await _pumpHome(tester);
     await _tapTile(tester, 'Number');
     await _tapTile(tester, 'All topics');
 
-    // 6247 is a distractor for the first drill, not the answer.
-    await tester.tap(find.text('6247'));
+    // Wrong first try: a retry prompt, no working yet, and the
+    // answer field clears while the scratchpad keeps its work.
+    await tester.enterText(find.byKey(const Key('answerField')), '6247');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Not quite.'), findsOneWidget);
+    expect(
+      find.textContaining('Not quite. Check your working and try again.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('3456 + 2781 = 6237.'), findsNothing);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('answerField')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+
+    // Wrong second try: the worked solution shows.
+    await tester.enterText(find.byKey(const Key('answerField')), '6200');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Not quite. Here is the working.'), findsOneWidget);
     expect(find.textContaining('3456 + 2781 = 6237.'), findsOneWidget);
+    expect(find.text('Next question'), findsOneWidget);
+  });
+
+  testWidgets('typed drill counts a retry success as correct', (tester) async {
+    await _pumpHome(tester);
+    await _tapTile(tester, 'Number');
+    await _tapTile(tester, 'All topics');
+
+    await tester.enterText(find.byKey(const Key('answerField')), '6247');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('answerField')), '6237');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Correct!'), findsOneWidget);
+  });
+
+  testWidgets('empty typed answer prompts without using a try', (tester) async {
+    await _pumpHome(tester);
+    await _tapTile(tester, 'Number');
+    await _tapTile(tester, 'All topics');
+
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    expect(find.text('Type your answer first.'), findsOneWidget);
+    expect(find.textContaining('Not quite.'), findsNothing);
+
+    // The question is still live: a right answer still counts.
+    await tester.enterText(find.byKey(const Key('answerField')), '6237');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Correct!'), findsOneWidget);
+  });
+
+  testWidgets('fractions topic keeps multiple choice options', (tester) async {
+    await _pumpHome(tester);
+    await _tapTile(tester, 'Number');
+    await _tapTile(tester, 'Fractions with like denominators');
+    await tester.tap(find.textContaining('Practise this topic'));
+    await tester.pumpAndSettle();
+
+    // No answer field; the four fraction options are buttons.
+    expect(find.byKey(const Key('answerField')), findsNothing);
+    expect(find.text('What is 1/4 + 2/4?'), findsOneWidget);
+    await tester.tap(find.text('3/4'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Correct!'), findsOneWidget);
   });
 
   testWidgets('word problem accepts the right typed answer', (tester) async {
@@ -247,24 +328,158 @@ void main() {
     await _tapTile(tester, 'Word Problems');
 
     // First Grade 5 word problem: Maya has 322 stickers left.
-    await tester.enterText(find.byType(TextField), '322');
+    await tester.enterText(find.byKey(const Key('answerField')), '322');
     await tester.pump();
-    await tester.tap(find.text('Check my answer'));
+    await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Correct!'), findsOneWidget);
     expect(find.textContaining('Maya has 322 stickers left.'), findsOneWidget);
   });
 
-  testWidgets('word problem rejects a wrong typed answer', (tester) async {
+  testWidgets('word problem gives one retry, then shows the answer', (tester) async {
     await _pumpHome(tester);
     await _tapTile(tester, 'Word Problems');
 
-    await tester.enterText(find.byType(TextField), '300');
+    await tester.enterText(find.byKey(const Key('answerField')), '300');
     await tester.pump();
-    await tester.tap(find.text('Check my answer'));
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Not quite. Check your working and try again.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('The answer is 322.'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('answerField')), '310');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Not quite.'), findsOneWidget);
     expect(find.textContaining('The answer is 322.'), findsOneWidget);
+  });
+
+  testWidgets('long division shows the r key and accepts remainder answers',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final progress = await _serviceWith({
+      'hasProfile': true,
+      'name': 'Cobus',
+      'grade': 6,
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DrillScreen(
+          profile: const Profile(name: 'Cobus', grade: GradeLevel.six),
+          progress: progress,
+          strand: Strand.number,
+          topic: 'Long division',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The r quick key and its caption show for the whole topic.
+    expect(find.widgetWithText(OutlinedButton, 'r'), findsOneWidget);
+    expect(find.text('Tap r for the remainder.'), findsOneWidget);
+
+    var sawRemainder = false;
+    for (var i = 0; i < 12 && !sawRemainder; i++) {
+      final question = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .firstWhere((t) => t.startsWith('What is '));
+      final match = RegExp(r'What is (\d+) ÷ (\d+)\?').firstMatch(question)!;
+      final a = int.parse(match.group(1)!);
+      final b = int.parse(match.group(2)!);
+      final q = a ~/ b;
+      final r = a % b;
+      if (r > 0) {
+        sawRemainder = true;
+        // Type the quotient, tap the r key, then the remainder.
+        await tester.enterText(find.byKey(const Key('answerField')), '$q');
+        await tester.pump();
+        await tester.tap(find.widgetWithText(OutlinedButton, 'r'));
+        await tester.pump();
+        final controller = tester
+            .widget<TextField>(find.byKey(const Key('answerField')))
+            .controller!;
+        controller.text = '${controller.text}$r';
+        await tester.pump();
+        expect(controller.text, '$q r $r');
+      } else {
+        await tester.enterText(find.byKey(const Key('answerField')), '$q');
+        await tester.pump();
+      }
+      await tester.tap(find.text('Check'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Correct!'), findsOneWidget,
+          reason: question);
+      if (!sawRemainder) {
+        await tester.tap(find.text('Next question'));
+        await tester.pumpAndSettle();
+      }
+    }
+    expect(sawRemainder, isTrue);
+  });
+
+  testWidgets('progress counts a question correct only before the reveal',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final progress = await _serviceWith({
+      'hasProfile': true,
+      'name': 'Cobus',
+      'grade': 5,
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DrillScreen(
+          profile: const Profile(name: 'Cobus', grade: GradeLevel.five),
+          progress: progress,
+          strand: Strand.number,
+          topic: 'Multiplication facts',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 7 x 8 = 56. Two wrong tries reveal the solution: the
+    // attempt counts, the correct count does not.
+    await tester.enterText(find.byKey(const Key('answerField')), '54');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('answerField')), '55');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    expect(progress.totalFor('number'), 1);
+    expect(progress.correctFor('number'), 0);
+
+    // Next question answered right on the retry counts correct.
+    await tester.tap(find.text('Next question'));
+    await tester.pumpAndSettle();
+    final question = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .firstWhere((t) => t.startsWith('What is '));
+    final match = RegExp(r'What is (\d+) × (\d+)\?').firstMatch(question)!;
+    final product = int.parse(match.group(1)!) * int.parse(match.group(2)!);
+    await tester.enterText(find.byKey(const Key('answerField')), '1');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('answerField')), '$product');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    expect(progress.totalFor('number'), 2);
+    expect(progress.correctFor('number'), 1);
   });
 
   testWidgets('settings change the grade shown on home', (tester) async {

@@ -40,8 +40,17 @@ Future<void> _setMode(WidgetTester tester, String label) async {
 }
 
 String _typedText(WidgetTester tester) {
-  return tester.widget<TextField>(find.byType(TextField)).controller!.text;
+  return tester
+      .widget<TextField>(_padField())
+      .controller!
+      .text;
 }
+
+/// The scratchpad's own text field. The answer field is a
+/// second TextField on typed screens, so finders scope to the
+/// pad.
+Finder _padField() =>
+    find.descendant(of: find.byType(Scratchpad), matching: find.byType(TextField));
 
 void main() {
   testWidgets('type mode accepts typed working and keeps it across switches',
@@ -50,13 +59,13 @@ void main() {
     await _setMode(tester, 'Type');
 
     expect(find.text('Type your working here'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '47 + 28 = 75');
+    await tester.enterText(_padField(), '47 + 28 = 75');
     await tester.pump();
     expect(_typedText(tester), '47 + 28 = 75');
 
     // Switch to Draw and back. The typed work must still be there.
     await _setMode(tester, 'Draw');
-    expect(find.byType(TextField), findsNothing);
+    expect(_padField(), findsNothing);
     await _setMode(tester, 'Type');
     expect(_typedText(tester), '47 + 28 = 75');
   });
@@ -71,7 +80,7 @@ void main() {
       isNull,
     );
 
-    await tester.enterText(find.byType(TextField), '47 + 28 = 75');
+    await tester.enterText(_padField(), '47 + 28 = 75');
     await tester.pump();
     expect(
       tester.widget<TextButton>(find.widgetWithText(TextButton, 'Clear')).onPressed,
@@ -110,13 +119,13 @@ void main() {
     await _pumpDrill(tester);
     await _setMode(tester, 'Type');
 
-    await tester.enterText(find.byType(TextField), '47 28');
+    await tester.enterText(_padField(), '47 28');
     await tester.pump();
 
     // Put the cursor between the two numbers, then tap the
     // multiplication key.
     final controller =
-        tester.widget<TextField>(find.byType(TextField)).controller!;
+        tester.widget<TextField>(_padField()).controller!;
     controller.selection = const TextSelection.collapsed(offset: 3);
     await tester.tap(find.widgetWithText(OutlinedButton, '×'));
     await tester.pump();
@@ -132,11 +141,13 @@ void main() {
       (tester) async {
     await _pumpDrill(tester);
     await _setMode(tester, 'Type');
-    await tester.enterText(find.byType(TextField), '47 + 28 = 75');
+    await tester.enterText(_padField(), '47 + 28 = 75');
     await tester.pump();
 
     // Answer the first drill, then move on.
-    await tester.tap(find.text('6237'));
+    await tester.enterText(find.byKey(const Key('answerField')), '6237');
+    await tester.pump();
+    await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next question'));
     await tester.pumpAndSettle();
