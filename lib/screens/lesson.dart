@@ -11,6 +11,7 @@ import '../content/videos.dart';
 import '../models.dart';
 import '../services.dart';
 import 'practice.dart';
+import 'sprites.dart';
 import 'video.dart';
 
 class LessonScreen extends StatelessWidget {
@@ -76,15 +77,21 @@ class LessonScreen extends StatelessWidget {
           if (video != null) ...[
             const SizedBox(height: 16),
             FilledButton.tonalIcon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => VideoScreen(
-                    lesson: lesson,
-                    video: video,
-                    playerBuilder: videoPlayerBuilder,
+              onPressed: () async {
+                await progress.recordVideoOpened(lesson.grade, lesson.topic);
+                if (!context.mounted) return;
+                await drainSpriteCelebrations(context, progress);
+                if (!context.mounted) return;
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => VideoScreen(
+                      lesson: lesson,
+                      video: video,
+                      playerBuilder: videoPlayerBuilder,
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
               icon: const Icon(Icons.play_circle_outline),
               label: const Text('Watch a video'),
             ),
@@ -127,19 +134,25 @@ class LessonScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           FilledButton(
-            onPressed: () => Navigator.of(context).pushReplacement(
-              MaterialPageRoute(
-                builder: (_) => DrillScreen(
-                  // Drill the lesson grade, which can differ from
-                  // the profile grade when a lesson is opened
-                  // from search.
-                  profile: profile.copyWith(grade: lesson.grade),
-                  progress: progress,
-                  strand: strand,
-                  topic: lesson.topic,
+            onPressed: () async {
+              await progress.recordLessonFinished(lesson.grade, lesson.topic);
+              if (!context.mounted) return;
+              await drainSpriteCelebrations(context, progress);
+              if (!context.mounted) return;
+              await Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (_) => DrillScreen(
+                    // Drill the lesson grade, which can differ from
+                    // the profile grade when a lesson is opened
+                    // from search.
+                    profile: profile.copyWith(grade: lesson.grade),
+                    progress: progress,
+                    strand: strand,
+                    topic: lesson.topic,
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
             child: Text('Practise this topic ($drillCount questions)'),
           ),
         ],

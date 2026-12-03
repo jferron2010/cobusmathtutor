@@ -49,9 +49,10 @@ class AnswerPanel extends StatefulWidget {
   /// Word problems name the answer in the feedback heading.
   final bool showAnswerInFeedback;
 
-  /// Called once, when the question resolves: true when Cobus
-  /// answered correctly before the solution showed.
-  final void Function(bool correct) onResolved;
+  /// Called once, when the question resolves: whether Cobus
+  /// answered correctly before the solution showed, and
+  /// whether it was a retry comeback.
+  final void Function(QuestionOutcome outcome) onResolved;
 
   final VoidCallback onNext;
 
@@ -111,7 +112,12 @@ class _AnswerPanelState extends State<AnswerPanel> {
       _correct = correct;
       _prompt = null;
     });
-    widget.onResolved(correct);
+    widget.onResolved(
+      QuestionOutcome(
+        correct: correct,
+        comeback: correct && _wrongAttempts == 1,
+      ),
+    );
     _scrollToFeedback();
   }
 

@@ -25,6 +25,20 @@ Future<ProgressService> _service() async {
   return ProgressService(prefs);
 }
 
+/// Dismiss any sprite celebration dialogs now showing. The
+/// dialog sprite animates, so frames are pumped by hand
+/// instead of settling while it is up.
+Future<void> _dismissSprites(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  while (find.text('Keep going').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Keep going'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+  await tester.pumpAndSettle();
+}
+
 /// A stub player that reports ready at once and shows a marker.
 Widget _readyStub({
   Key? key,
@@ -188,7 +202,7 @@ void main() {
       );
 
       await tester.tap(find.text('Watch a video'));
-      await tester.pumpAndSettle();
+      await _dismissSprites(tester);
 
       expect(find.text('stub player'), findsOneWidget);
       expect(
@@ -227,7 +241,7 @@ void main() {
 
       await pumpLesson(tester, countingErrorStub);
       await tester.tap(find.text('Watch a video'));
-      await tester.pumpAndSettle();
+      await _dismissSprites(tester);
 
       expect(find.text('This video needs internet.'), findsOneWidget);
       expect(

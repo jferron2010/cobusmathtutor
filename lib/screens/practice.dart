@@ -14,6 +14,7 @@ import '../services.dart';
 import 'answer_panel.dart';
 import 'lesson.dart';
 import 'scratchpad.dart';
+import 'sprites.dart';
 
 class DrillScreen extends StatefulWidget {
   final Profile profile;
@@ -47,15 +48,24 @@ class _DrillScreenState extends State<DrillScreen> {
         .where((e) => e.isDrill)
         .where((e) => widget.topic == null || e.topic == widget.topic)
         .toList();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) drainSpriteCelebrations(context, widget.progress);
+    });
   }
 
   MathExercise get _current => _items[_index];
 
-  Future<void> _record(bool correct) async {
-    await widget.progress.recordAttempt(widget.strand.key, correct);
+  Future<void> _record(QuestionOutcome outcome) async {
+    await widget.progress.recordOutcome(
+      exercise: _current,
+      correct: outcome.correct,
+      comeback: outcome.comeback,
+    );
   }
 
-  void _next() {
+  Future<void> _next() async {
+    await drainSpriteCelebrations(context, widget.progress);
+    if (!mounted) return;
     setState(() {
       _index = (_index + 1) % _items.length;
     });
@@ -217,15 +227,24 @@ class _WordProblemScreenState extends State<WordProblemScreen> {
       final at = _items.indexWhere((e) => e.topic == startTopic);
       if (at >= 0) _index = at;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) drainSpriteCelebrations(context, widget.progress);
+    });
   }
 
   MathExercise get _current => _items[_index];
 
-  Future<void> _record(bool correct) async {
-    await widget.progress.recordAttempt(_current.strand.key, correct);
+  Future<void> _record(QuestionOutcome outcome) async {
+    await widget.progress.recordOutcome(
+      exercise: _current,
+      correct: outcome.correct,
+      comeback: outcome.comeback,
+    );
   }
 
-  void _next() {
+  Future<void> _next() async {
+    await drainSpriteCelebrations(context, widget.progress);
+    if (!mounted) return;
     setState(() {
       _index = (_index + 1) % _items.length;
     });

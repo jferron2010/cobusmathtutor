@@ -40,6 +40,20 @@ Future<void> _tapTile(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
 }
 
+/// Dismiss any sprite celebration dialogs now showing. The
+/// dialog sprite animates, so frames are pumped by hand
+/// instead of settling while it is up.
+Future<void> _dismissSprites(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  while (find.text('Keep going').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Keep going'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('setup flow saves the profile and shows home', (tester) async {
     final progress = await _serviceWith({});
@@ -102,7 +116,7 @@ void main() {
     expect(find.text('Practise this topic (12 questions)'), findsOneWidget);
 
     await tester.tap(find.text('Practise this topic (12 questions)'));
-    await tester.pumpAndSettle();
+    await _dismissSprites(tester);
 
     // 12 multiplication fact drills, starting with 7 × 8.
     // Multiplication is a typed topic now: no options, type 56.
@@ -203,7 +217,7 @@ void main() {
     await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next question'));
-    await tester.pumpAndSettle();
+    await _dismissSprites(tester);
     expect(find.text('Show your work here'), findsOneWidget);
     expect(
       tester.widget<TextButton>(find.widgetWithText(TextButton, 'Undo')).onPressed,
@@ -236,7 +250,7 @@ void main() {
     expect(find.text('Next question'), findsOneWidget);
 
     await tester.tap(find.text('Next question'));
-    await tester.pumpAndSettle();
+    await _dismissSprites(tester);
     expect(find.textContaining('Question 2 of'), findsOneWidget);
   });
 
@@ -315,7 +329,7 @@ void main() {
     await _tapTile(tester, 'Number');
     await _tapTile(tester, 'Fractions with like denominators');
     await tester.tap(find.textContaining('Practise this topic'));
-    await tester.pumpAndSettle();
+    await _dismissSprites(tester);
 
     // No answer field; the four fraction options are buttons.
     expect(find.byKey(const Key('answerField')), findsNothing);
@@ -421,7 +435,7 @@ void main() {
           reason: question);
       if (!sawRemainder) {
         await tester.tap(find.text('Next question'));
-        await tester.pumpAndSettle();
+        await _dismissSprites(tester);
       }
     }
     expect(sawRemainder, isTrue);

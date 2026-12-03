@@ -101,6 +101,16 @@ extension StrandLabel on Strand {
 
 enum ExerciseKind { drill, wordProblem }
 
+/// How one question resolved: correct before the solution
+/// showed, and whether it was a retry comeback (wrong first
+/// try, right on the retry).
+class QuestionOutcome {
+  final bool correct;
+  final bool comeback;
+
+  const QuestionOutcome({required this.correct, required this.comeback});
+}
+
 class Profile {
   final String name;
   final GradeLevel grade;

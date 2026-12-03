@@ -5,13 +5,81 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../services.dart';
+import '../sprites/catalog.dart';
+import '../sprites/sprite_view.dart';
 import 'practice.dart';
 import 'search.dart';
+import 'sprites.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final ProgressService progress;
 
   const HomeScreen({super.key, required this.progress});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _celebrating = false;
+
+  ProgressService get progress => widget.progress;
+
+  @override
+  void initState() {
+    super.initState();
+    progress.seedSpritesIfNeeded();
+    progress.addListener(_onProgressChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeCelebrate();
+    });
+  }
+
+  @override
+  void dispose() {
+    progress.removeListener(_onProgressChanged);
+    super.dispose();
+  }
+
+  void _onProgressChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeCelebrate();
+    });
+  }
+
+  /// Show the retroactive summary first, then any pending
+  /// unlock celebrations, but only while home is the screen
+  /// on top. Practice screens celebrate their own unlocks.
+  Future<void> _maybeCelebrate() async {
+    if (_celebrating || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    if (progress.retroSummaryPending <= 0 &&
+        progress.pendingCelebrations.isEmpty) {
+      return;
+    }
+    _celebrating = true;
+    try {
+      final retroCount = progress.retroSummaryPending;
+      if (retroCount > 0) {
+        await progress.clearRetroSummary();
+        if (!mounted) return;
+        final seeCollection =
+            await showRetroSummaryDialog(context, retroCount);
+        if (!mounted) return;
+        if (seeCollection) {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => CollectionScreen(progress: progress),
+            ),
+          );
+          if (!mounted) return;
+        }
+      }
+      await drainSpriteCelebrations(context, progress);
+    } finally {
+      _celebrating = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +131,8 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _ProgressCard(progress: progress),
+              const SizedBox(height: 8),
+              _SpritesTile(progress: progress),
               const SizedBox(height: 16),
               for (final strand in Strand.values)
                 _SkillTile(
@@ -196,6 +266,47 @@ class _ProgressCard extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SpritesTile extends StatelessWidget {
+  final ProgressService progress;
+
+  const _SpritesTile({required this.progress});
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = progress.mostRecentUnlock;
+    return Card(
+      child: ListTile(
+        leading: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: spriteBackdrop,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          padding: const EdgeInsets.all(4),
+          child: recent == null
+              ? const Icon(Icons.auto_awesome, color: Color(0xFF3DF2FF))
+              : SpriteView(sprite: recent, size: 44),
+        ),
+        title: Text(
+          'Sprites: ${progress.unlockedCount} of ${spriteCatalog.length}',
+        ),
+        subtitle: Text(
+          recent == null
+              ? 'Answer questions to earn sprites.'
+              : 'Latest: ${recent.name}. Tap to see your collection.',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CollectionScreen(progress: progress),
+          ),
         ),
       ),
     );

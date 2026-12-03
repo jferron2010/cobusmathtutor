@@ -13,6 +13,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 List<String> _names(List<TopicEntry> entries) =>
     [for (final e in entries) '${e.grade.label} ${e.topic}'];
 
+/// Dismiss any sprite celebration dialogs now showing. The
+/// dialog sprite animates, so frames are pumped by hand
+/// instead of settling while it is up.
+Future<void> _dismissSprites(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  while (find.text('Keep going').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Keep going'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('search matching', () {
     test('covers all 117 lesson topics plus word problem topics', () {
@@ -258,7 +272,7 @@ void main() {
       expect(find.text('How it works'), findsOneWidget);
 
       await tester.tap(find.textContaining('Practise this topic'));
-      await tester.pumpAndSettle();
+      await _dismissSprites(tester);
 
       // Grade 6 drills load instead of an empty grade 5 list.
       expect(find.textContaining('Question 1 of'), findsOneWidget);

@@ -39,6 +39,20 @@ Future<void> _setMode(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+/// Dismiss any sprite celebration dialogs now showing. The
+/// dialog sprite animates, so frames are pumped by hand
+/// instead of settling while it is up.
+Future<void> _dismissSprites(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  while (find.text('Keep going').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Keep going'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+  await tester.pumpAndSettle();
+}
+
 String _typedText(WidgetTester tester) {
   return tester
       .widget<TextField>(_padField())
@@ -150,7 +164,7 @@ void main() {
     await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next question'));
-    await tester.pumpAndSettle();
+    await _dismissSprites(tester);
 
     // Still in Type mode, with a fresh empty page.
     expect(find.text('Type your working here'), findsOneWidget);
