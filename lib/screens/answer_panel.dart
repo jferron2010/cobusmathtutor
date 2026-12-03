@@ -161,6 +161,7 @@ class _AnswerPanelState extends State<AnswerPanel> {
       text: text.replaceRange(start, end, insert),
       selection: TextSelection.collapsed(offset: start + insert.length),
     );
+    if (_prompt != null) setState(() => _prompt = null);
     _focusNode.requestFocus();
   }
 
@@ -233,6 +234,14 @@ class _AnswerPanelState extends State<AnswerPanel> {
           border: OutlineInputBorder(),
         ),
         onSubmitted: (_) => _checkTyped(),
+        onChanged: (value) {
+          // Once Cobus starts typing, the empty or unreadable
+          // prompt has done its job; clear it so the screen
+          // never says type an answer over a typed answer.
+          if (_prompt != null && value.trim().isNotEmpty) {
+            setState(() => _prompt = null);
+          }
+        },
       ),
       if (keys.isNotEmpty) ...[
         const SizedBox(height: 8),

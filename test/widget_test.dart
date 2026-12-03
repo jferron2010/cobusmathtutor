@@ -303,6 +303,8 @@ void main() {
     // The question is still live: a right answer still counts.
     await tester.enterText(find.byKey(const Key('answerField')), '6237');
     await tester.pump();
+    // Typing clears the prompt, so it never sits over an answer.
+    expect(find.text('Type your answer first.'), findsNothing);
     await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Correct!'), findsOneWidget);
