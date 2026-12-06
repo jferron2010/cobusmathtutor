@@ -102,13 +102,20 @@ extension StrandLabel on Strand {
 enum ExerciseKind { drill, wordProblem }
 
 /// How one question resolved: correct before the solution
-/// showed, and whether it was a retry comeback (wrong first
-/// try, right on the retry).
+/// showed, whether it was a retry comeback (wrong first
+/// try, right on the retry), and whether a sprite skill
+/// assisted the answer. A clean answer for skill points is
+/// correct with no comeback and no skill assistance.
 class QuestionOutcome {
   final bool correct;
   final bool comeback;
+  final bool skillAssisted;
 
-  const QuestionOutcome({required this.correct, required this.comeback});
+  const QuestionOutcome({
+    required this.correct,
+    required this.comeback,
+    this.skillAssisted = false,
+  });
 }
 
 class Profile {

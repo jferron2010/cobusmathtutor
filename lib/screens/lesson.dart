@@ -10,6 +10,7 @@ import '../content/all.dart';
 import '../content/videos.dart';
 import '../models.dart';
 import '../services.dart';
+import '../theme/game_theme.dart';
 import 'practice.dart';
 import 'sprites.dart';
 import 'video.dart';
@@ -39,77 +40,69 @@ class LessonScreen extends StatelessWidget {
     final animation = buildAnimation(example);
     final secondAnimation = buildSecondAnimation(example);
     final video = videoFor(lesson.grade, lesson.topic);
-    final drillCount = exercisesFor(lesson.grade, lesson.strand)
-        .where((e) => e.isDrill && e.topic == lesson.topic)
-        .length;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(lesson.topic),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'How it works',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                lesson.explanation,
-                style: const TextStyle(fontSize: 16),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          WorkedExamplePlayer(
-            example: animation,
-            question: example.question,
-          ),
-          const SizedBox(height: 16),
-          WorkedExamplePlayer(
-            example: secondAnimation,
-            question: example.question,
-            title: 'Another way to solve it',
-          ),
-          if (video != null) ...[
-            const SizedBox(height: 16),
-            FilledButton.tonalIcon(
-              onPressed: () async {
-                await progress.recordVideoOpened(lesson.grade, lesson.topic);
-                if (!context.mounted) return;
-                await drainSpriteCelebrations(context, progress);
-                if (!context.mounted) return;
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => VideoScreen(
-                      lesson: lesson,
-                      video: video,
-                      playerBuilder: videoPlayerBuilder,
-                    ),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.play_circle_outline),
-              label: const Text('Watch a video'),
+      appBar: AppBar(title: Text(lesson.topic)),
+      body: AnimatedBackground(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text(
+              'How it works',
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            Text(
-              'A video from ${video.displayChannel} explains this topic another way.',
-              style: Theme.of(context).textTheme.bodySmall,
+            GameCard(
+              child: Text(
+                lesson.explanation,
+                style: const TextStyle(
+                  fontSize: 16,
+                  color: GamePalette.textPrimary,
+                  height: 1.4,
+                ),
+              ),
             ),
-          ],
-          const SizedBox(height: 16),
-          const Text(
-            'Worked example',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+            const SizedBox(height: 16),
+            WorkedExamplePlayer(example: animation, question: example.question),
+            const SizedBox(height: 16),
+            WorkedExamplePlayer(
+              example: secondAnimation,
+              question: example.question,
+              title: 'Another way to solve it',
+            ),
+            if (video != null) ...[
+              const SizedBox(height: 16),
+              FilledButton.tonalIcon(
+                onPressed: () async {
+                  await progress.recordVideoOpened(lesson.grade, lesson.topic);
+                  if (!context.mounted) return;
+                  await drainSpriteCelebrations(context, progress);
+                  if (!context.mounted) return;
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => VideoScreen(
+                        lesson: lesson,
+                        video: video,
+                        playerBuilder: videoPlayerBuilder,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.play_circle_outline),
+                label: const Text('Watch a video'),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'A video from ${video.displayChannel} explains this topic another way.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: 16),
+            const Text(
+              'Worked example',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            GameCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -131,31 +124,31 @@ class LessonScreen extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: () async {
-              await progress.recordLessonFinished(lesson.grade, lesson.topic);
-              if (!context.mounted) return;
-              await drainSpriteCelebrations(context, progress);
-              if (!context.mounted) return;
-              await Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (_) => DrillScreen(
-                    // Drill the lesson grade, which can differ from
-                    // the profile grade when a lesson is opened
-                    // from search.
-                    profile: profile.copyWith(grade: lesson.grade),
-                    progress: progress,
-                    strand: strand,
-                    topic: lesson.topic,
+            const SizedBox(height: 24),
+            GlowButton(
+              onPressed: () async {
+                await progress.recordLessonFinished(lesson.grade, lesson.topic);
+                if (!context.mounted) return;
+                await drainSpriteCelebrations(context, progress);
+                if (!context.mounted) return;
+                await Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(
+                    builder: (_) => DrillScreen(
+                      // Drill the lesson grade, which can differ from
+                      // the profile grade when a lesson is opened
+                      // from search.
+                      profile: profile.copyWith(grade: lesson.grade),
+                      progress: progress,
+                      strand: strand,
+                      topic: lesson.topic,
+                    ),
                   ),
-                ),
-              );
-            },
-            child: Text('Practise this topic ($drillCount questions)'),
-          ),
-        ],
+                );
+              },
+              child: const Text('Practise this topic (10 questions)'),
+            ),
+          ],
+        ),
       ),
     );
   }

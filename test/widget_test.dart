@@ -1,6 +1,8 @@
 // Widget tests: setup, home tiles, drills right and wrong,
 // word problems right and wrong, and settings grade change.
 
+import 'package:cobus_math_tutor/answer_check.dart';
+import 'package:cobus_math_tutor/content/all.dart';
 import 'package:cobus_math_tutor/main.dart';
 import 'package:cobus_math_tutor/models.dart';
 import 'package:cobus_math_tutor/screens/practice.dart';
@@ -28,16 +30,108 @@ Future<void> _pumpHome(WidgetTester tester) async {
     'grade': 5,
   });
   await tester.pumpWidget(MathTutorApp(progress: progress));
-  await tester.pumpAndSettle();
+  await _pumpFrames(tester);
 }
 
-/// Opens a skill tile from the home list. Uses widgetWithText so a
-/// tile is not confused with the same label in the progress card.
+/// Pump frames by hand: the game theme animates forever, so
+/// pumpAndSettle would never settle.
+Future<void> _pumpFrames(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump(const Duration(milliseconds: 350));
+}
+
+/// Opens a skill tile from the home list. The first match is
+/// the game card; the progress card repeats strand labels
+/// lower down.
 Future<void> _tapTile(WidgetTester tester, String title) async {
-  final tile = find.widgetWithText(ListTile, title);
+  final tile = find.text(title).first;
   await tester.scrollUntilVisible(tile, 100);
   await tester.tap(tile);
-  await tester.pumpAndSettle();
+  await _pumpFrames(tester);
+}
+
+/// The exercise on screen, found by matching its question
+/// text against the pool. Runs shuffle, so tests read the
+/// question instead of assuming an order.
+MathExercise _currentExercise(
+  WidgetTester tester,
+  List<MathExercise> pool,
+) {
+  final texts =
+      tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? '').toSet();
+  return pool.firstWhere((e) => texts.contains(e.question));
+}
+
+List<MathExercise> _numberDrills() =>
+    exercisesFor(GradeLevel.five, Strand.number)
+        .where((e) => e.isDrill)
+        .toList();
+
+List<MathExercise> _topicDrills(String topic) =>
+    _numberDrills().where((e) => e.topic == topic).toList();
+
+/// Scroll to a widget and tap it. Long game screens can
+/// push buttons below the fold.
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    120,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(finder);
+  await _pumpFrames(tester);
+}
+
+/// Answer the question on screen correctly, typed or choice.
+Future<MathExercise> _answerCorrectly(
+  WidgetTester tester,
+  List<MathExercise> pool,
+) async {
+  final exercise = _currentExercise(tester, pool);
+  if (answerModeFor(exercise) == AnswerMode.multipleChoice) {
+    await _tapVisible(
+      tester,
+      find.widgetWithText(FilledButton, exercise.answer),
+    );
+  } else {
+    await tester.enterText(
+      find.byKey(const Key('answerField')),
+      exercise.answer,
+    );
+    await tester.pump();
+    await _tapVisible(tester, find.text('Check'));
+  }
+  return exercise;
+}
+
+/// Answer the question on screen wrongly, typed or choice.
+Future<MathExercise> _answerWrongly(
+  WidgetTester tester,
+  List<MathExercise> pool,
+) async {
+  final exercise = _currentExercise(tester, pool);
+  if (answerModeFor(exercise) == AnswerMode.multipleChoice) {
+    final wrong =
+        exercise.options.firstWhere((o) => o != exercise.answer);
+    await _tapVisible(tester, find.widgetWithText(FilledButton, wrong));
+  } else {
+    await tester.enterText(
+      find.byKey(const Key('answerField')),
+      fmtNum(exercise.answerValue + 7),
+    );
+    await tester.pump();
+    await _tapVisible(tester, find.text('Check'));
+  }
+  return exercise;
+}
+
+/// Open a topic lesson from home and start its practise run.
+Future<void> _openTopicRun(WidgetTester tester, String topic) async {
+  await _tapTile(tester, 'Number');
+  await _tapTile(tester, topic);
+  await _tapVisible(tester, find.textContaining('Practise this topic'));
+  await _dismissSprites(tester);
 }
 
 /// Dismiss any sprite celebration dialogs now showing. The
@@ -51,19 +145,19 @@ Future<void> _dismissSprites(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
-  await tester.pumpAndSettle();
+  await _pumpFrames(tester);
 }
 
 void main() {
   testWidgets('setup flow saves the profile and shows home', (tester) async {
     final progress = await _serviceWith({});
     await tester.pumpWidget(MathTutorApp(progress: progress));
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
 
     expect(find.text('Welcome!'), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
     await tester.tap(find.text('Start'));
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
 
     expect(find.text('Hi, Cobus!'), findsOneWidget);
     expect(find.text('Grade 5'), findsOneWidget);
@@ -90,10 +184,10 @@ void main() {
         await _tapTile(tester, 'All topics');
         expect(find.textContaining(entry.value), findsOneWidget);
         await tester.pageBack();
-        await tester.pumpAndSettle();
+        await _pumpFrames(tester);
         await tester.pageBack();
       }
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
     }
   });
 
@@ -113,20 +207,16 @@ void main() {
     // The question shows three times: once in each player, once in the
     // text worked example below them.
     expect(find.text('What is 7 × 8?'), findsNWidgets(3));
-    expect(find.text('Practise this topic (12 questions)'), findsOneWidget);
+    expect(find.text('Practise this topic (10 questions)'), findsOneWidget);
 
-    await tester.tap(find.text('Practise this topic (12 questions)'));
+    await _tapVisible(tester, find.text('Practise this topic (10 questions)'));
     await _dismissSprites(tester);
 
-    // 12 multiplication fact drills, starting with 7 × 8.
-    // Multiplication is a typed topic now: no options, type 56.
-    expect(find.textContaining('Question 1 of 12'), findsOneWidget);
-    expect(find.text('What is 7 × 8?'), findsOneWidget);
+    // A shuffled run of 10 multiplication facts. Multiplication
+    // is a typed topic: no options, type the product.
+    expect(find.textContaining('Question 1 of 10'), findsOneWidget);
     expect(find.byKey(const Key('answerField')), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('answerField')), '56');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _answerCorrectly(tester, _topicDrills('Multiplication facts'));
     expect(find.textContaining('Correct!'), findsOneWidget);
   });
 
@@ -136,7 +226,7 @@ void main() {
 
     expect(find.text('Learn'), findsWidgets);
     await tester.tap(find.text('Learn').first);
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.text('How it works'), findsOneWidget);
     expect(find.text('Worked example'), findsOneWidget);
   });
@@ -153,7 +243,7 @@ void main() {
     expect(find.text('Step 1 of 8'), findsNWidgets(2));
     // Stepping the second player forward does not move the first.
     await tester.tap(find.byTooltip('Step forward').last);
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.text('Step 1 of 8'), findsOneWidget);
     expect(find.text('Step 2 of 8'), findsOneWidget);
   });
@@ -212,11 +302,8 @@ void main() {
     );
 
     // Answer, then move on. The pad must be empty again.
-    await tester.enterText(find.byKey(const Key('answerField')), '6237');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Next question'));
+    await _answerCorrectly(tester, _numberDrills());
+    await _tapVisible(tester, find.text('Next question'));
     await _dismissSprites(tester);
     expect(find.text('Show your work here'), findsOneWidget);
     expect(
@@ -239,37 +326,32 @@ void main() {
     await _tapTile(tester, 'Number');
     await _tapTile(tester, 'All topics');
 
-    // First Grade 5 Number drill: 3456 + 2781 = 6237.
-    expect(find.text('What is 3456 + 2781?'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('answerField')), '6237');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    // Answer the shuffled first question correctly; the
+    // worked solution ends at its answer.
+    final exercise = await _answerCorrectly(tester, _numberDrills());
     expect(find.textContaining('Correct!'), findsOneWidget);
-    expect(find.textContaining('3456 + 2781 = 6237.'), findsOneWidget);
+    expect(find.textContaining(exercise.steps.last), findsOneWidget);
     expect(find.text('Next question'), findsOneWidget);
 
-    await tester.tap(find.text('Next question'));
+    await _tapVisible(tester, find.text('Next question'));
     await _dismissSprites(tester);
-    expect(find.textContaining('Question 2 of'), findsOneWidget);
+    expect(find.textContaining('Question 2 of 10'), findsOneWidget);
   });
 
   testWidgets('typed drill gives one retry, then shows the working', (tester) async {
     await _pumpHome(tester);
-    await _tapTile(tester, 'Number');
-    await _tapTile(tester, 'All topics');
+    await _openTopicRun(tester, 'Multiplication facts');
+    final exercise =
+        _currentExercise(tester, _topicDrills('Multiplication facts'));
 
     // Wrong first try: a retry prompt, no working yet, and the
     // answer field clears while the scratchpad keeps its work.
-    await tester.enterText(find.byKey(const Key('answerField')), '6247');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _answerWrongly(tester, _topicDrills('Multiplication facts'));
     expect(
       find.textContaining('Not quite. Check your working and try again.'),
       findsOneWidget,
     );
-    expect(find.textContaining('3456 + 2781 = 6237.'), findsNothing);
+    expect(find.textContaining(exercise.steps.last), findsNothing);
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('answerField')))
@@ -279,48 +361,40 @@ void main() {
     );
 
     // Wrong second try: the worked solution shows.
-    await tester.enterText(find.byKey(const Key('answerField')), '6200');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _answerWrongly(tester, _topicDrills('Multiplication facts'));
     expect(find.textContaining('Not quite. Here is the working.'), findsOneWidget);
-    expect(find.textContaining('3456 + 2781 = 6237.'), findsOneWidget);
+    expect(find.textContaining(exercise.steps.last), findsOneWidget);
     expect(find.text('Next question'), findsOneWidget);
   });
 
   testWidgets('typed drill counts a retry success as correct', (tester) async {
     await _pumpHome(tester);
-    await _tapTile(tester, 'Number');
-    await _tapTile(tester, 'All topics');
+    await _openTopicRun(tester, 'Multiplication facts');
 
-    await tester.enterText(find.byKey(const Key('answerField')), '6247');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('answerField')), '6237');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _answerWrongly(tester, _topicDrills('Multiplication facts'));
+    await _answerCorrectly(tester, _topicDrills('Multiplication facts'));
     expect(find.textContaining('Correct!'), findsOneWidget);
   });
 
   testWidgets('empty typed answer prompts without using a try', (tester) async {
     await _pumpHome(tester);
-    await _tapTile(tester, 'Number');
-    await _tapTile(tester, 'All topics');
+    await _openTopicRun(tester, 'Multiplication facts');
+    final exercise =
+        _currentExercise(tester, _topicDrills('Multiplication facts'));
 
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Check'));
     expect(find.text('Type your answer first.'), findsOneWidget);
     expect(find.textContaining('Not quite.'), findsNothing);
 
     // The question is still live: a right answer still counts.
-    await tester.enterText(find.byKey(const Key('answerField')), '6237');
+    await tester.enterText(
+      find.byKey(const Key('answerField')),
+      exercise.answer,
+    );
     await tester.pump();
     // Typing clears the prompt, so it never sits over an answer.
     expect(find.text('Type your answer first.'), findsNothing);
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Check'));
     expect(find.textContaining('Correct!'), findsOneWidget);
   });
 
@@ -328,14 +402,15 @@ void main() {
     await _pumpHome(tester);
     await _tapTile(tester, 'Number');
     await _tapTile(tester, 'Fractions with like denominators');
-    await tester.tap(find.textContaining('Practise this topic'));
+    await _tapVisible(tester, find.textContaining('Practise this topic'));
     await _dismissSprites(tester);
 
     // No answer field; the four fraction options are buttons.
     expect(find.byKey(const Key('answerField')), findsNothing);
-    expect(find.text('What is 1/4 + 2/4?'), findsOneWidget);
-    await tester.tap(find.text('3/4'));
-    await tester.pumpAndSettle();
+    await _answerCorrectly(
+      tester,
+      _topicDrills('Fractions with like denominators'),
+    );
     expect(find.textContaining('Correct!'), findsOneWidget);
   });
 
@@ -346,8 +421,7 @@ void main() {
     // First Grade 5 word problem: Maya has 322 stickers left.
     await tester.enterText(find.byKey(const Key('answerField')), '322');
     await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Check'));
     expect(find.textContaining('Correct!'), findsOneWidget);
     expect(find.textContaining('Maya has 322 stickers left.'), findsOneWidget);
   });
@@ -358,8 +432,7 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('answerField')), '300');
     await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Check'));
     expect(
       find.textContaining('Not quite. Check your working and try again.'),
       findsOneWidget,
@@ -368,8 +441,7 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('answerField')), '310');
     await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Check'));
     expect(find.textContaining('Not quite.'), findsOneWidget);
     expect(find.textContaining('The answer is 322.'), findsOneWidget);
   });
@@ -395,14 +467,17 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
 
     // The r quick key and its caption show for the whole topic.
     expect(find.widgetWithText(OutlinedButton, 'r'), findsOneWidget);
     expect(find.text('Tap r for the remainder.'), findsOneWidget);
 
     var sawRemainder = false;
-    for (var i = 0; i < 12 && !sawRemainder; i++) {
+    for (var i = 0; i < 25 && !sawRemainder; i++) {
+      if (find.text('Run complete').evaluate().isNotEmpty) {
+        await _tapVisible(tester, find.text('Practise again'));
+      }
       final question = tester
           .widgetList<Text>(find.byType(Text))
           .map((t) => t.data ?? '')
@@ -429,12 +504,15 @@ void main() {
         await tester.enterText(find.byKey(const Key('answerField')), '$q');
         await tester.pump();
       }
-      await tester.tap(find.text('Check'));
-      await tester.pumpAndSettle();
+      await _tapVisible(tester, find.text('Check'));
       expect(find.textContaining('Correct!'), findsOneWidget,
           reason: question);
       if (!sawRemainder) {
-        await tester.tap(find.text('Next question'));
+        if (find.text('Next question').evaluate().isNotEmpty) {
+          await _tapVisible(tester, find.text('Next question'));
+        } else {
+          await _tapVisible(tester, find.text('See my score'));
+        }
         await _dismissSprites(tester);
       }
     }
@@ -462,38 +540,19 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
 
-    // 7 x 8 = 56. Two wrong tries reveal the solution: the
-    // attempt counts, the correct count does not.
-    await tester.enterText(find.byKey(const Key('answerField')), '54');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('answerField')), '55');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    // Two wrong tries reveal the solution: the attempt
+    // counts, the correct count does not.
+    await _answerWrongly(tester, _topicDrills('Multiplication facts'));
+    await _answerWrongly(tester, _topicDrills('Multiplication facts'));
     expect(progress.totalFor('number'), 1);
     expect(progress.correctFor('number'), 0);
 
     // Next question answered right on the retry counts correct.
-    await tester.tap(find.text('Next question'));
-    await tester.pumpAndSettle();
-    final question = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((t) => t.data ?? '')
-        .firstWhere((t) => t.startsWith('What is '));
-    final match = RegExp(r'What is (\d+) × (\d+)\?').firstMatch(question)!;
-    final product = int.parse(match.group(1)!) * int.parse(match.group(2)!);
-    await tester.enterText(find.byKey(const Key('answerField')), '1');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('answerField')), '$product');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Next question'));
+    await _answerWrongly(tester, _topicDrills('Multiplication facts'));
+    await _answerCorrectly(tester, _topicDrills('Multiplication facts'));
     expect(progress.totalFor('number'), 2);
     expect(progress.correctFor('number'), 1);
   });
@@ -501,12 +560,12 @@ void main() {
   testWidgets('settings change the grade shown on home', (tester) async {
     await _pumpHome(tester);
     await tester.tap(find.byIcon(Icons.settings));
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
 
     await tester.tap(find.text('Grade 6'));
     await tester.pump();
     await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.text('Grade 6'), findsOneWidget);
   });
 }

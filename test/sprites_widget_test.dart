@@ -5,7 +5,9 @@
 // counts unlocks, and the retroactive summary shows once
 // for progress earned before v1.9.0.
 
+import 'package:cobus_math_tutor/content/all.dart';
 import 'package:cobus_math_tutor/main.dart';
+import 'package:cobus_math_tutor/models.dart';
 import 'package:cobus_math_tutor/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +27,7 @@ Future<ProgressService> _pumpApp(
   final progress = ProgressService(prefs);
   await tester.pumpWidget(MathTutorApp(progress: progress));
   if (settle) {
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
   } else {
     await _pumpFrames(tester);
   }
@@ -35,14 +37,49 @@ Future<ProgressService> _pumpApp(
 /// Pump frames by hand while an animated sprite is on screen.
 Future<void> _pumpFrames(WidgetTester tester) async {
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump(const Duration(milliseconds: 350));
 }
 
 Future<void> _tapTile(WidgetTester tester, String title) async {
-  final tile = find.widgetWithText(ListTile, title);
-  await tester.scrollUntilVisible(tile, 100);
+  final tile = find.text(title).first;
+  await tester.scrollUntilVisible(
+    tile,
+    100,
+    scrollable: find.byType(Scrollable).first,
+  );
   await tester.tap(tile);
-  await tester.pumpAndSettle();
+  await _pumpFrames(tester);
+}
+
+/// Scroll to a widget and tap it.
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    120,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(finder);
+  await _pumpFrames(tester);
+}
+
+/// Answer the multiplication question on screen correctly.
+Future<void> _answerMultiplication(WidgetTester tester) async {
+  // Let route transitions finish so only the drill screen
+  // texts are on stage.
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
+  final texts =
+      tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? '').toSet();
+  final exercise = exercisesFor(GradeLevel.five, Strand.number)
+      .where((e) => e.topic == 'Multiplication facts')
+      .firstWhere((e) => texts.contains(e.question));
+  await tester.enterText(
+    find.byKey(const Key('answerField')),
+    exercise.answer,
+  );
+  await tester.pump();
+  await _tapVisible(tester, find.text('Check'));
 }
 
 void main() {
@@ -55,7 +92,7 @@ void main() {
     });
 
     // Fresh home tile: nothing earned yet.
-    expect(find.text('Sprites: 0 of 28'), findsOneWidget);
+    expect(find.text('Sprites: 0 of 40'), findsOneWidget);
     expect(find.text('Answer questions to earn sprites.'), findsOneWidget);
 
     await _tapTile(tester, 'Number');
@@ -63,46 +100,56 @@ void main() {
     expect(find.text('How it works'), findsOneWidget);
 
     // Finishing the lesson earns Rust Runner before drills open.
-    await tester.tap(find.text('Practise this topic (12 questions)'));
+    await _tapVisible(tester, find.text('Practise this topic (10 questions)'));
     await _pumpFrames(tester);
     expect(find.text('New sprite!'), findsOneWidget);
     expect(find.text('Rust Runner'), findsOneWidget);
     expect(find.text('Common'), findsOneWidget);
     expect(find.text('You finished your first lesson.'), findsOneWidget);
     await tester.tap(find.text('Keep going'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Question 1 of 12'), findsOneWidget);
-
-    // First correct answer earns Volt Pup on the Next tap.
-    await tester.enterText(find.byKey(const Key('answerField')), '56');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Correct!'), findsOneWidget);
-    expect(find.text('New sprite!'), findsNothing);
-    await tester.tap(find.text('Next question'));
     await _pumpFrames(tester);
+    expect(find.textContaining('Question 1 of 10'), findsOneWidget);
+
+    // Answer all 10 correctly. Celebrations drain at the
+    // summary, not mid run.
+    for (var i = 0; i < 10; i++) {
+      await _answerMultiplication(tester);
+      expect(find.textContaining('Correct!'), findsOneWidget);
+      expect(find.text('New sprite!'), findsNothing);
+      if (i < 9) {
+        await _tapVisible(tester, find.text('Next question'));
+      } else {
+        await _tapVisible(tester, find.text('See my score'));
+      }
+    }
     expect(find.text('New sprite!'), findsOneWidget);
     expect(find.text('Volt Pup'), findsOneWidget);
     expect(
       find.text('You answered your first question correctly.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Keep going'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Question 2 of 12'), findsOneWidget);
-    expect(progress.unlockedCount, 2);
+    while (find.text('Keep going').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Keep going'));
+      await _pumpFrames(tester);
+    }
+    expect(find.text('You got 10 of 10'), findsOneWidget);
+    expect(find.text('Fight'), findsOneWidget);
+    // Rust Runner, Volt Pup, Shadow Kit, Iron Beetle,
+    // Voidfang and War Circuit.
+    expect(progress.unlockedCount, 6);
 
-    // Back home, the tile counts both sprites.
+    // Back home, the tile counts the sprites and the boss.
     await tester.pageBack();
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.text('Sprites: 2 of 28'), findsOneWidget);
-    expect(
-      find.text('Latest: Volt Pup. Tap to see your collection.'),
-      findsOneWidget,
+    await _pumpFrames(tester);
+    await tester.scrollUntilVisible(
+      find.text('Sprites: 6 of 40'),
+      100,
+      scrollable: find.byType(Scrollable).first,
     );
+    expect(find.text('Sprites: 6 of 40'), findsOneWidget);
+    expect(find.textContaining('boss battle is ready'), findsWidgets);
   });
 
   testWidgets('collection shows owned and locked sprites with detail',
@@ -116,13 +163,15 @@ void main() {
       'spriteUnlockDates': ['volt_pup|2026-12-03'],
     });
 
-    expect(find.text('Sprites: 1 of 28'), findsOneWidget);
-    await tester.tap(find.text('Sprites: 1 of 28'));
-    await tester.pumpAndSettle();
+    expect(find.text('Sprites: 1 of 40'), findsOneWidget);
+    await tester.tap(find.text('Sprites: 1 of 40'));
+    await _pumpFrames(tester);
 
     expect(find.text('My Sprites'), findsOneWidget);
-    expect(find.text('1 of 28 collected'), findsOneWidget);
-    expect(find.text('Volt Pup'), findsOneWidget);
+    expect(find.text('1 of 40 collected'), findsOneWidget);
+    // The companion card and the grid both name Volt Pup.
+    expect(find.text('Volt Pup'), findsWidgets);
+    expect(find.text('Companion'), findsWidgets);
     expect(find.text('???'), findsWidgets);
     expect(find.text('Finish your first lesson.'), findsOneWidget);
     expect(find.text('Answer 10 questions correctly.'), findsOneWidget);
@@ -131,7 +180,7 @@ void main() {
     // stat bars, power, the signature move, then how it was
     // earned. The grid behind also labels rarities, so Common
     // is not unique.
-    await tester.tap(find.text('Volt Pup'));
+    await tester.tap(find.text('Volt Pup').last);
     await _pumpFrames(tester);
     expect(find.text('Common'), findsWidgets);
     expect(find.text('Battle stats'), findsOneWidget);
@@ -145,6 +194,16 @@ void main() {
     expect(find.text('112'), findsOneWidget);
     expect(find.text('Signature move'), findsOneWidget);
     expect(find.text('Static Bite'), findsOneWidget);
+    // Volt Pup is the only sprite, so it already is the
+    // companion: the badge and the button both say so.
+    expect(find.text('Companion'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Skill'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Skill'), findsOneWidget);
+    expect(find.textContaining('Second Chance'), findsWidgets);
     expect(
       find.text(
         'Volt Pup lunges in and bites down with a snap of blue sparks. '
@@ -161,7 +220,7 @@ void main() {
     // Two Back buttons are in the tree (collection and detail),
     // so tap the topmost one.
     await tester.tap(find.byTooltip('Back').last);
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
 
     // Locked detail: silhouette state with the hint. The grid
     // behind shows the same hint, so it is not unique. Stats
@@ -197,17 +256,17 @@ void main() {
     expect(progress.unlockedCount, 2);
 
     await tester.tap(find.text('See my sprites'));
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.text('My Sprites'), findsOneWidget);
-    expect(find.text('2 of 28 collected'), findsOneWidget);
-    expect(find.text('Volt Pup'), findsOneWidget);
+    expect(find.text('2 of 40 collected'), findsOneWidget);
+    expect(find.text('Volt Pup'), findsWidgets);
     expect(find.text('Shadow Kit'), findsOneWidget);
 
     // Back home: the summary does not show again.
     await tester.pageBack();
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.text('Sprites earned so far'), findsNothing);
-    expect(find.text('Sprites: 2 of 28'), findsOneWidget);
+    expect(find.text('Sprites: 2 of 40'), findsOneWidget);
   });
 
   testWidgets('two unlocks at once celebrate one after the other',
@@ -231,13 +290,13 @@ void main() {
 
     // Pending celebrations drain on home, one dialog each.
     expect(find.text('New sprite!'), findsOneWidget);
-    expect(find.text('Volt Pup'), findsOneWidget);
+    expect(find.text('Volt Pup'), findsWidgets);
     await tester.tap(find.text('Keep going'));
     await _pumpFrames(tester);
     expect(find.text('New sprite!'), findsOneWidget);
-    expect(find.text('Rust Runner'), findsOneWidget);
+    expect(find.text('Rust Runner'), findsWidgets);
     await tester.tap(find.text('Keep going'));
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.text('New sprite!'), findsNothing);
     expect(progress.pendingCelebrations, isEmpty);
   });

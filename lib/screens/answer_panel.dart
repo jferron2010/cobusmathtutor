@@ -2,13 +2,17 @@
 // a typed answer: type, tap Check, one retry after a wrong
 // first try, then the worked solution shows. Fractions topics
 // and conceptual topics keep the multiple choice options from
-// earlier versions, unchanged. All user facing text avoids
-// dashes, per the family rule.
+// earlier versions, unchanged. Sprite skills layer on top
+// without changing normal behaviour: a Hint can hide wrong
+// choices or show the first working steps, and an armed
+// Second Chance turns a wrong resolution into one more try.
+// All user facing text avoids dashes, per the family rule.
 
 import 'package:flutter/material.dart';
 
 import '../answer_check.dart';
 import '../models.dart';
+import '../theme/game_theme.dart';
 
 const String answerFieldLabel = 'Your answer';
 const String answerFieldHint = 'Type your answer';
@@ -17,10 +21,12 @@ const String emptyAnswerPrompt = 'Type your answer first.';
 const String unreadableAnswerPrompt =
     'That is not a number I can read yet. Check it and try again.';
 const String retryPrompt = 'Not quite. Check your working and try again.';
+const String extraAttemptPrompt = 'Second Chance! One more try.';
 const String remainderKeyCaption = 'Tap r for the remainder.';
 const String ratioKeyCaption = 'Tap : between the two parts of the ratio.';
 const String showHintLabel = 'Show a hint';
 const String hideHintLabel = 'Hide hint';
+const String firstStepLabel = 'First step';
 
 /// Feedback heading when the answer is right. Word problems
 /// name the answer, drills go straight to the working, the
@@ -50,11 +56,38 @@ class AnswerPanel extends StatefulWidget {
   final bool showAnswerInFeedback;
 
   /// Called once, when the question resolves: whether Cobus
-  /// answered correctly before the solution showed, and
-  /// whether it was a retry comeback.
+  /// answered correctly before the solution showed, whether
+  /// it was a retry comeback, and whether a skill assisted.
   final void Function(QuestionOutcome outcome) onResolved;
 
   final VoidCallback onNext;
+
+  /// Whether the Next button accepts taps. Battle disables
+  /// it while a round animation plays.
+  final bool nextEnabled;
+
+  /// Wrong choices a Hint removed. Hidden from the options.
+  final Set<String> hiddenOptions;
+
+  /// Working steps a Hint revealed for a typed question.
+  final List<String> skillHintSteps;
+
+  /// A skill assisted this question (Hint or Walkthrough).
+  /// Second Chance use also marks assistance on its own.
+  final bool skillAssisted;
+
+  /// Wrong resolutions an armed Second Chance still covers.
+  /// Zero means no extra attempt is armed.
+  final int extraAttemptCharges;
+
+  /// Called when an armed Second Chance covers a wrong
+  /// resolution and grants another try.
+  final VoidCallback? onExtraAttemptUsed;
+
+  /// Called on every real answer attempt, including a wrong
+  /// first try that earns the retry. Screens use it to lock
+  /// companion swapping while a question is in progress.
+  final VoidCallback? onAttempt;
 
   const AnswerPanel({
     super.key,
@@ -63,6 +96,13 @@ class AnswerPanel extends StatefulWidget {
     required this.showAnswerInFeedback,
     required this.onResolved,
     required this.onNext,
+    this.nextEnabled = true,
+    this.hiddenOptions = const {},
+    this.skillHintSteps = const [],
+    this.skillAssisted = false,
+    this.extraAttemptCharges = 0,
+    this.onExtraAttemptUsed,
+    this.onAttempt,
   });
 
   @override
@@ -84,6 +124,8 @@ class _AnswerPanelState extends State<AnswerPanel> {
   bool _resolved = false;
   bool _correct = false;
   bool _showHint = false;
+  int _extraAttemptsUsed = 0;
+  bool _showExtraPrompt = false;
 
   final GlobalKey _feedbackKey = GlobalKey();
 
@@ -106,16 +148,38 @@ class _AnswerPanelState extends State<AnswerPanel> {
     });
   }
 
+  bool get _extraAttemptAvailable =>
+      widget.extraAttemptCharges > _extraAttemptsUsed;
+
   void _resolve(bool correct) {
+    // An armed Second Chance turns a wrong resolution into
+    // one more try: typed questions get a single extra try
+    // after the normal retry, choices pick again.
+    if (!correct && _extraAttemptAvailable) {
+      setState(() {
+        _extraAttemptsUsed++;
+        _selected = null;
+        _prompt = null;
+        _showExtraPrompt = true;
+        _wrongAttempts = 1;
+      });
+      _controller.clear();
+      _focusNode.requestFocus();
+      widget.onExtraAttemptUsed?.call();
+      _scrollToFeedback();
+      return;
+    }
     setState(() {
       _resolved = true;
       _correct = correct;
       _prompt = null;
+      _showExtraPrompt = false;
     });
     widget.onResolved(
       QuestionOutcome(
         correct: correct,
         comeback: correct && _wrongAttempts == 1,
+        skillAssisted: widget.skillAssisted || _extraAttemptsUsed > 0,
       ),
     );
     _scrollToFeedback();
@@ -123,6 +187,7 @@ class _AnswerPanelState extends State<AnswerPanel> {
 
   void _answerChoice(String choice) {
     if (_resolved) return;
+    widget.onAttempt?.call();
     setState(() => _selected = choice);
     _resolve(choice == widget.exercise.answer);
   }
@@ -139,8 +204,10 @@ class _AnswerPanelState extends State<AnswerPanel> {
         });
         _focusNode.requestFocus();
       case AnswerVerdict.correct:
+        widget.onAttempt?.call();
         _resolve(true);
       case AnswerVerdict.wrong:
+        widget.onAttempt?.call();
         if (_wrongAttempts == 0) {
           // One retry: keep the show your work pad as it is,
           // clear only the answer field.
@@ -180,13 +247,44 @@ class _AnswerPanelState extends State<AnswerPanel> {
           ..._buildChoices(context)
         else
           ..._buildTyped(context),
+        if (!_resolved && widget.skillHintSteps.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          GameCard(
+            accent: GamePalette.gold,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  firstStepLabel,
+                  style: TextStyle(
+                    color: GamePalette.gold,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final step in widget.skillHintSteps)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      '• $step',
+                      style: const TextStyle(
+                        color: GamePalette.textPrimary,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 8),
         if (!_resolved) _buildHint(context),
         if (_resolved) ...[
           _buildFeedback(context),
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: widget.onNext,
+          GlowButton(
+            onPressed: widget.nextEnabled ? widget.onNext : null,
             child: Text(widget.nextLabel),
           ),
         ],
@@ -198,22 +296,34 @@ class _AnswerPanelState extends State<AnswerPanel> {
     final item = widget.exercise;
     return [
       for (final option in item.options)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: FilledButton.tonal(
-            onPressed: _resolved ? null : () => _answerChoice(option),
-            style: FilledButton.styleFrom(
-              backgroundColor: _resolved && option == item.answer
-                  ? Colors.green.shade200
-                  : _resolved && option == _selected
-                      ? Colors.red.shade200
-                      : null,
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.all(16),
+        if (!widget.hiddenOptions.contains(option))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FilledButton.tonal(
+              onPressed: _resolved ? null : () => _answerChoice(option),
+              style: FilledButton.styleFrom(
+                backgroundColor: _resolved && option == item.answer
+                    ? GamePalette.neonGreen.withValues(alpha: 0.35)
+                    : _resolved && option == _selected
+                    ? GamePalette.danger.withValues(alpha: 0.35)
+                    : GamePalette.panelLight,
+                foregroundColor: GamePalette.textPrimary,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.all(16),
+                minimumSize: const Size(48, 56),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: _resolved && option == item.answer
+                        ? GamePalette.neonGreen
+                        : GamePalette.panelBorder,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+              child: Text(option, style: const TextStyle(fontSize: 18)),
             ),
-            child: Text(option, style: const TextStyle(fontSize: 18)),
           ),
-        ),
     ];
   }
 
@@ -233,7 +343,7 @@ class _AnswerPanelState extends State<AnswerPanel> {
         autocorrect: false,
         enableSuggestions: false,
         scrollPadding: const EdgeInsets.only(bottom: 140),
-        style: const TextStyle(fontSize: 20),
+        style: const TextStyle(fontSize: 20, color: GamePalette.textPrimary),
         decoration: const InputDecoration(
           labelText: answerFieldLabel,
           hintText: answerFieldHint,
@@ -259,7 +369,7 @@ class _AnswerPanelState extends State<AnswerPanel> {
                 child: OutlinedButton(
                   onPressed: _resolved ? null : () => _insertKey(key),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(56, 44),
+                    minimumSize: const Size(56, 48),
                     padding: EdgeInsets.zero,
                   ),
                   child: Text(key, style: const TextStyle(fontSize: 20)),
@@ -275,7 +385,7 @@ class _AnswerPanelState extends State<AnswerPanel> {
         ),
       ],
       const SizedBox(height: 16),
-      FilledButton(
+      GlowButton(
         onPressed: _resolved ? null : _checkTyped,
         child: const Text(checkButtonLabel),
       ),
@@ -283,20 +393,27 @@ class _AnswerPanelState extends State<AnswerPanel> {
         const SizedBox(height: 8),
         Text(
           _prompt!,
-          style: TextStyle(color: Colors.orange.shade900),
+          style: const TextStyle(color: Color(0xFFFFB74D), fontSize: 16),
         ),
       ],
-      if (!_resolved && _wrongAttempts == 1) ...[
+      if (!_resolved && _showExtraPrompt) ...[
         const SizedBox(height: 12),
-        Card(
+        GameCard(
           key: _feedbackKey,
-          color: Colors.amber.shade50,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              retryPrompt,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+          accent: GamePalette.gold,
+          child: Text(
+            extraAttemptPrompt,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+      ] else if (!_resolved && _wrongAttempts == 1) ...[
+        const SizedBox(height: 12),
+        GameCard(
+          key: _feedbackKey,
+          accent: const Color(0xFFFFB74D),
+          child: Text(
+            retryPrompt,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
       ],
@@ -312,10 +429,13 @@ class _AnswerPanelState extends State<AnswerPanel> {
           child: Text(_showHint ? hideHintLabel : showHintLabel),
         ),
         if (_showHint)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(widget.exercise.hint),
+          GameCard(
+            child: Text(
+              widget.exercise.hint,
+              style: const TextStyle(
+                color: GamePalette.textPrimary,
+                fontSize: 16,
+              ),
             ),
           ),
       ],
@@ -324,34 +444,34 @@ class _AnswerPanelState extends State<AnswerPanel> {
 
   Widget _buildFeedback(BuildContext context) {
     final item = widget.exercise;
-    return Card(
+    return GameCard(
       key: _feedbackKey,
-      color: _correct ? Colors.green.shade50 : Colors.red.shade50,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _correct
-                  ? correctFeedback(
-                      item,
-                      showAnswer: widget.showAnswerInFeedback,
-                    )
-                  : revealedFeedback(
-                      item,
-                      showAnswer: widget.showAnswerInFeedback,
-                    ),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            for (final step in item.steps)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('• $step'),
+      accent: _correct ? GamePalette.neonGreen : GamePalette.danger,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _correct
+                ? correctFeedback(item, showAnswer: widget.showAnswerInFeedback)
+                : revealedFeedback(
+                    item,
+                    showAnswer: widget.showAnswerInFeedback,
+                  ),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          for (final step in item.steps)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '• $step',
+                style: const TextStyle(
+                  color: GamePalette.textPrimary,
+                  fontSize: 16,
+                ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

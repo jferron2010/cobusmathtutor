@@ -3,6 +3,8 @@
 // mode sticking from question to question while the work
 // clears.
 
+import 'package:cobus_math_tutor/answer_check.dart';
+import 'package:cobus_math_tutor/content/all.dart';
 import 'package:cobus_math_tutor/main.dart';
 import 'package:cobus_math_tutor/models.dart';
 import 'package:cobus_math_tutor/screens/scratchpad.dart';
@@ -23,20 +25,62 @@ Future<void> _pumpDrill(WidgetTester tester) async {
   });
   final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(MathTutorApp(progress: ProgressService(prefs)));
-  await tester.pumpAndSettle();
+  await _pumpFrames(tester);
 
-  final numberTile = find.widgetWithText(ListTile, 'Number');
-  await tester.scrollUntilVisible(numberTile, 100);
+  final numberTile = find.text('Number').first;
+  await tester.scrollUntilVisible(
+    numberTile,
+    100,
+    scrollable: find.byType(Scrollable).first,
+  );
   await tester.tap(numberTile);
-  await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(ListTile, 'All topics'));
-  await tester.pumpAndSettle();
+  await _pumpFrames(tester);
+  await tester.tap(find.text('All topics').first);
+  await _pumpFrames(tester);
   expect(find.text('Show your work here'), findsOneWidget);
 }
 
 Future<void> _setMode(WidgetTester tester, String label) async {
   await tester.tap(find.text(label));
-  await tester.pumpAndSettle();
+  await _pumpFrames(tester);
+}
+
+/// Pump frames by hand: the game theme animates forever.
+Future<void> _pumpFrames(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump(const Duration(milliseconds: 350));
+}
+
+/// Answer the question on screen correctly.
+Future<void> _answerCurrent(WidgetTester tester) async {
+  final texts =
+      tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? '').toSet();
+  final exercise = exercisesFor(GradeLevel.five, Strand.number)
+      .where((e) => e.isDrill)
+      .firstWhere((e) => texts.contains(e.question));
+  if (answerModeFor(exercise) == AnswerMode.multipleChoice) {
+    final option = find.widgetWithText(FilledButton, exercise.answer);
+    await tester.scrollUntilVisible(
+      option,
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(option);
+  } else {
+    await tester.enterText(
+      find.byKey(const Key('answerField')),
+      exercise.answer,
+    );
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Check'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Check'));
+  }
+  await _pumpFrames(tester);
 }
 
 /// Dismiss any sprite celebration dialogs now showing. The
@@ -50,7 +94,7 @@ Future<void> _dismissSprites(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
-  await tester.pumpAndSettle();
+  await _pumpFrames(tester);
 }
 
 String _typedText(WidgetTester tester) {
@@ -159,10 +203,12 @@ void main() {
     await tester.pump();
 
     // Answer the first drill, then move on.
-    await tester.enterText(find.byKey(const Key('answerField')), '6237');
-    await tester.pump();
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
+    await _answerCurrent(tester);
+    await tester.scrollUntilVisible(
+      find.text('Next question'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Next question'));
     await _dismissSprites(tester);
 

@@ -36,7 +36,7 @@ Future<void> _dismissSprites(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
-  await tester.pumpAndSettle();
+  await _pumpFrames(tester);
 }
 
 /// A stub player that reports ready at once and shows a marker.
@@ -96,6 +96,13 @@ class _StubPlayerState extends State<_StubPlayer> {
       child: Center(child: Text('stub player')),
     );
   }
+}
+
+/// Pump frames by hand: the game theme animates forever.
+Future<void> _pumpFrames(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump(const Duration(milliseconds: 350));
 }
 
 void main() {
@@ -187,7 +194,7 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
     }
 
     testWidgets('lesson shows Watch a video and opens the video screen',
@@ -217,7 +224,7 @@ void main() {
 
       // Back returns to the lesson.
       await tester.pageBack();
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
       expect(find.text('How it works'), findsOneWidget);
     });
 
@@ -252,7 +259,7 @@ void main() {
       expect(builds, 1);
 
       await tester.tap(find.text('Try again'));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
 
       // The player was rebuilt for a fresh attempt.
       expect(builds, 2);

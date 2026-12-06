@@ -103,13 +103,14 @@ class _ScratchpadState extends State<Scratchpad> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
           children: [
             const Text(
               'Show your work here',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
-            const Spacer(),
             SegmentedButton<bool>(
               segments: const [
                 ButtonSegment(
@@ -216,9 +217,7 @@ class _ScratchpadState extends State<Scratchpad> {
       ),
       child: Stack(
         children: [
-          Positioned.fill(
-            child: CustomPaint(painter: _LinedPaperPainter()),
-          ),
+          Positioned.fill(child: CustomPaint(painter: _LinedPaperPainter())),
           TextField(
             controller: _textController,
             focusNode: _focusNode,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'screens/home.dart';
 import 'services.dart';
+import 'theme/game_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,10 +36,7 @@ class _MathTutorAppState extends State<MathTutorApp> {
     return MaterialApp(
       title: 'Math Tutor',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        useMaterial3: true,
-      ),
+      theme: gameTheme(),
       // On a wide desktop screen the app stays a centred column instead
       // of stretching across the whole window. On a phone the column
       // is wider than the screen, so nothing changes there. The builder
@@ -46,7 +44,7 @@ class _MathTutorAppState extends State<MathTutorApp> {
       // gets the same treatment.
       builder: (context, child) {
         return Container(
-          color: const Color(0xFFE4E8F7),
+          color: GamePalette.background,
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 780),

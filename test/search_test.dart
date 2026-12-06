@@ -24,7 +24,14 @@ Future<void> _dismissSprites(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
-  await tester.pumpAndSettle();
+  await _pumpFrames(tester);
+}
+
+/// Pump frames by hand: the game theme animates forever.
+Future<void> _pumpFrames(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump(const Duration(milliseconds: 350));
 }
 
 void main() {
@@ -213,12 +220,12 @@ void main() {
       });
       final prefs = await SharedPreferences.getInstance();
       await tester.pumpWidget(MathTutorApp(progress: ProgressService(prefs)));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
     }
 
     Future<void> openSearch(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(ListTile, 'Search topics'));
-      await tester.pumpAndSettle();
+      await tester.tap(find.text('Search topics').first);
+      await _pumpFrames(tester);
       expect(find.text('Try fractions, angles, or money'), findsOneWidget);
     }
 
@@ -227,13 +234,13 @@ void main() {
       await openSearch(tester);
 
       await tester.enterText(find.byType(TextField), 'fraction');
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
 
       expect(find.text('Fractions with like denominators'), findsOneWidget);
       expect(find.textContaining('Grade 5 • Number'), findsWidgets);
 
       await tester.tap(find.text('Fractions with like denominators'));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
 
       // The lesson opens first, like the topic picker.
       expect(find.text('How it works'), findsOneWidget);
@@ -247,11 +254,11 @@ void main() {
       await openSearch(tester);
 
       await tester.enterText(find.byType(TextField), 'banana');
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
       expect(find.text('No topics found. Try another word.'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Clear search'));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
       expect(find.text('No topics found. Try another word.'), findsNothing);
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -266,11 +273,16 @@ void main() {
 
       // Profile is grade 5. Adding integers is a grade 6 topic.
       await tester.enterText(find.byType(TextField), 'Adding integers');
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
       await tester.tap(find.widgetWithText(ListTile, 'Adding integers'));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
       expect(find.text('How it works'), findsOneWidget);
 
+      await tester.scrollUntilVisible(
+        find.textContaining('Practise this topic'),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.textContaining('Practise this topic'));
       await _dismissSprites(tester);
 
@@ -284,9 +296,9 @@ void main() {
       await openSearch(tester);
 
       await tester.enterText(find.byType(TextField), 'Money in a story');
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
       await tester.tap(find.widgetWithText(ListTile, 'Money in a story'));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
 
       expect(find.text('Word Problems'), findsOneWidget);
       expect(find.textContaining('Money in a story'), findsOneWidget);

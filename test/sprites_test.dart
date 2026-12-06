@@ -45,18 +45,18 @@ List<MathExercise> _topicDrills(
 
 void main() {
   group('sprite catalog', () {
-    test('has 28 sprites with the designed rarity spread', () {
-      expect(spriteCatalog.length, 28);
+    test('has 40 sprites with the designed rarity spread', () {
+      expect(spriteCatalog.length, 40);
       int count(Rarity r) => spriteCatalog.where((s) => s.rarity == r).length;
-      expect(count(Rarity.common), 8);
-      expect(count(Rarity.rare), 8);
-      expect(count(Rarity.epic), 7);
-      expect(count(Rarity.legendary), 5);
+      expect(count(Rarity.common), 11);
+      expect(count(Rarity.rare), 12);
+      expect(count(Rarity.epic), 10);
+      expect(count(Rarity.legendary), 7);
     });
 
     test('ids and names are unique', () {
-      expect(spriteCatalog.map((s) => s.id).toSet().length, 28);
-      expect(spriteCatalog.map((s) => s.name).toSet().length, 28);
+      expect(spriteCatalog.map((s) => s.id).toSet().length, 40);
+      expect(spriteCatalog.map((s) => s.name).toSet().length, 40);
     });
 
     test('every grid is 16 by 16 with valid palette indices', () {
@@ -96,9 +96,9 @@ void main() {
     });
 
     test('every accomplishment maps to exactly one sprite', () {
-      expect(accomplishments.length, 28);
+      expect(accomplishments.length, 40);
       final mapped = [for (final s in spriteCatalog) s.accomplishmentId];
-      expect(mapped.toSet().length, 28);
+      expect(mapped.toSet().length, 40);
       for (final a in accomplishments) {
         expect(mapped, contains(a.id), reason: a.id);
         expect(spriteForAccomplishment(a.id)!.accomplishmentId, a.id);
@@ -114,7 +114,7 @@ void main() {
         expect(s.moveName.trim(), isNotEmpty, reason: s.id);
         expect(s.moveDescription.trim(), isNotEmpty, reason: s.id);
       }
-      expect(spriteCatalog.map((s) => s.moveName).toSet().length, 28);
+      expect(spriteCatalog.map((s) => s.moveName).toSet().length, 40);
     });
 
     test('average power ascends with rarity', () {
@@ -147,6 +147,7 @@ void main() {
       int videoTopics = 0,
       int practiceDays = 0,
       bool attemptedFullTopic = false,
+      int battleWins = 0,
     }) {
       return SpriteStats(
         totalCorrect: totalCorrect,
@@ -162,6 +163,7 @@ void main() {
         videoTopics: videoTopics,
         practiceDays: practiceDays,
         attemptedFullTopic: attemptedFullTopic,
+        battleWins: battleWins,
       );
     }
 
@@ -304,6 +306,111 @@ void main() {
         earnedAccomplishmentIds(stats(wordProblemsSolved: 24)),
         contains('word24'),
       );
+    });
+
+    test('extended runway thresholds fire exactly', () {
+      expect(
+        earnedAccomplishmentIds(stats(totalCorrect: 399)),
+        isNot(contains('correct400')),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(totalCorrect: 400)),
+        contains('correct400'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(totalCorrect: 500)),
+        contains('correct500'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(totalCorrect: 750)),
+        contains('correct750'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(totalCorrect: 999)),
+        isNot(contains('correct1000')),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(totalCorrect: 1000)),
+        contains('correct1000'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(masteredTopics: 5)),
+        contains('master5'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(masteredTopics: 9)),
+        isNot(contains('master10')),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(masteredTopics: 10)),
+        contains('master10'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(practiceDays: 14)),
+        contains('days14'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(practiceDays: 29)),
+        isNot(contains('days30')),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(practiceDays: 30)),
+        contains('days30'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(bestRun: 15)),
+        contains('run15'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(battleWins: 2)),
+        isNot(contains('bossWin3')),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(battleWins: 3)),
+        contains('bossWin3'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(battleWins: 5)),
+        contains('bossWin5'),
+      );
+      expect(
+        earnedAccomplishmentIds(stats(battleWins: 8)),
+        contains('bossWin8'),
+      );
+    });
+
+    test('every sprite skill matches its rarity band', () {
+      for (final sprite in spriteCatalog) {
+        switch (sprite.rarity) {
+          case Rarity.common:
+            expect(
+              sprite.skillKind == SkillKind.extraAttempt ||
+                  sprite.skillKind == SkillKind.hint,
+              isTrue,
+              reason: sprite.name,
+            );
+          case Rarity.rare:
+            expect(
+              sprite.skillKind == SkillKind.hint ||
+                  sprite.skillKind == SkillKind.shield,
+              isTrue,
+              reason: sprite.name,
+            );
+          case Rarity.epic:
+            expect(
+              sprite.skillKind == SkillKind.walkthrough ||
+                  sprite.skillKind == SkillKind.mend,
+              isTrue,
+              reason: sprite.name,
+            );
+          case Rarity.legendary:
+            expect(
+              SkillKind.values.contains(sprite.skillKind),
+              isTrue,
+              reason: sprite.name,
+            );
+        }
+      }
     });
   });
 
@@ -638,6 +745,63 @@ void main() {
       expect(ids, contains('ghost_reactor'));
     });
 
+    test('boss wins grant the boss win sprites', () async {
+      final service = await _service({
+        'hasProfile': true,
+        'name': 'Cobus',
+        'grade': 5,
+        'spritesSeeded': true,
+        'spriteUnlocked': ['volt_pup'],
+      });
+      await service.recordBattleWin();
+      await service.recordBattleWin();
+      expect(service.isUnlocked('pebble_bot'), isFalse);
+      final third = await service.recordBattleWin();
+      expect(third.map((s) => s.id), contains('pebble_bot'));
+      expect(service.isUnlocked('pebble_bot'), isTrue);
+      await service.recordBattleWin();
+      final fifth = await service.recordBattleWin();
+      expect(fifth.map((s) => s.id), contains('tide_serpent'));
+    });
+
+    test('correct 400 grants Volt Hare through the service', () async {
+      final service = await _service({
+        'hasProfile': true,
+        'name': 'Cobus',
+        'grade': 5,
+        'spritesSeeded': true,
+        'correct_number': 399,
+        'spriteUnlocked': ['volt_pup'],
+      });
+      final granted = await service.recordOutcome(
+        exercise: _drill('g5add1'),
+        correct: true,
+        comeback: false,
+      );
+      expect(granted.map((s) => s.id), contains('volt_hare'));
+    });
+
+    test('a v1.10.0 save keeps unlocks and new sprites start locked',
+        () async {
+      final service = await _service({
+        'hasProfile': true,
+        'name': 'Cobus',
+        'grade': 5,
+        'spritesSeeded': true,
+        'correct_number': 120,
+        'spriteUnlocked': ['volt_pup', 'shadow_kit', 'razor_circuit'],
+        'spriteBestRun': 9,
+        'battleWins': 2,
+        'battleCorrectSince': 4,
+      });
+      expect(service.unlockedCount, 3);
+      expect(service.isUnlocked('volt_pup'), isTrue);
+      expect(service.isUnlocked('copper_cub'), isFalse);
+      expect(service.isUnlocked('omega_circuit'), isFalse);
+      expect(service.spriteStats.battleWins, 2);
+      expect(service.spriteStats.totalCorrect, 120);
+    });
+
     test('correct totals grant at 10 through the service', () async {
       final service = await _service({
         'hasProfile': true,
@@ -668,7 +832,7 @@ void main() {
         ...allSpriteCatalogStrings(),
         ...allAccomplishmentStrings(),
         ...allSpriteScreenStrings(),
-        'Sprites: 3 of 28',
+        'Sprites: 3 of 40',
         'Latest: Volt Pup. Tap to see your collection.',
         'Answer questions to earn sprites.',
       ];

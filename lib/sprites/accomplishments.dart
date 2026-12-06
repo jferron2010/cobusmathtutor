@@ -53,6 +53,7 @@ class SpriteStats {
   final int lessonsFinished;
   final int videoTopics;
   final int practiceDays;
+  final int battleWins;
 
   const SpriteStats({
     this.totalCorrect = 0,
@@ -68,6 +69,7 @@ class SpriteStats {
     this.lessonsFinished = 0,
     this.videoTopics = 0,
     this.practiceDays = 0,
+    this.battleWins = 0,
   });
 }
 
@@ -85,6 +87,7 @@ SpriteStats computeSpriteStats({
   required int lessonsFinished,
   required int videoTopics,
   required int practiceDays,
+  int battleWins = 0,
   List<MathExercise>? exercises,
 }) {
   final all = exercises ?? allExercises;
@@ -141,6 +144,7 @@ SpriteStats computeSpriteStats({
     lessonsFinished: lessonsFinished,
     videoTopics: videoTopics,
     practiceDays: practiceDays,
+    battleWins: battleWins,
   );
 }
 
@@ -318,6 +322,80 @@ final List<Accomplishment> accomplishments = [
     hint: 'Practise on 10 different days.',
     earnedText: 'You practised on 10 different days.',
     isEarned: (s) => s.practiceDays >= 10,
+  ),
+
+  // Extended runway
+  Accomplishment(
+    id: 'master5',
+    hint: 'Master 5 topics.',
+    earnedText: 'You mastered 5 topics.',
+    isEarned: (s) => s.masteredTopics >= 5,
+  ),
+  Accomplishment(
+    id: 'days14',
+    hint: 'Practise on 14 different days.',
+    earnedText: 'You practised on 14 different days.',
+    isEarned: (s) => s.practiceDays >= 14,
+  ),
+  Accomplishment(
+    id: 'bossWin3',
+    hint: 'Beat 3 bosses.',
+    earnedText: 'You beat 3 bosses.',
+    isEarned: (s) => s.battleWins >= 3,
+  ),
+  Accomplishment(
+    id: 'correct400',
+    hint: 'Answer 400 questions correctly.',
+    earnedText: 'You answered 400 questions correctly.',
+    isEarned: (s) => s.totalCorrect >= 400,
+  ),
+  Accomplishment(
+    id: 'master10',
+    hint: 'Master 10 topics.',
+    earnedText: 'You mastered 10 topics.',
+    isEarned: (s) => s.masteredTopics >= 10,
+  ),
+  Accomplishment(
+    id: 'bossWin5',
+    hint: 'Beat 5 bosses.',
+    earnedText: 'You beat 5 bosses.',
+    isEarned: (s) => s.battleWins >= 5,
+  ),
+  Accomplishment(
+    id: 'run15',
+    hint: 'Answer 15 questions correctly in a row.',
+    earnedText: 'You answered 15 questions correctly in a row.',
+    isEarned: (s) => s.bestRun >= 15,
+  ),
+  Accomplishment(
+    id: 'correct500',
+    hint: 'Answer 500 questions correctly.',
+    earnedText: 'You answered 500 questions correctly.',
+    isEarned: (s) => s.totalCorrect >= 500,
+  ),
+  Accomplishment(
+    id: 'correct750',
+    hint: 'Answer 750 questions correctly.',
+    earnedText: 'You answered 750 questions correctly.',
+    isEarned: (s) => s.totalCorrect >= 750,
+  ),
+  Accomplishment(
+    id: 'days30',
+    hint: 'Practise on 30 different days.',
+    earnedText: 'You practised on 30 different days.',
+    isEarned: (s) => s.practiceDays >= 30,
+  ),
+  Accomplishment(
+    id: 'correct1000',
+    hint: 'Answer 1000 questions correctly.',
+    earnedText: 'You answered 1000 questions correctly.',
+    isEarned: (s) => s.totalCorrect >= 1000,
+  ),
+  Accomplishment(
+    id: 'bossWin8',
+    hint: 'Beat 8 bosses.',
+    earnedText: 'You beat 8 bosses.',
+    isEarned: (s) => s.battleWins >= 8,
   ),
 ];
 
