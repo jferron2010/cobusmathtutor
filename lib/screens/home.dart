@@ -7,6 +7,7 @@ import '../models.dart';
 import '../services.dart';
 import '../sprites/catalog.dart';
 import '../sprites/sprite_view.dart';
+import 'battle.dart';
 import 'practice.dart';
 import 'search.dart';
 import 'sprites.dart';
@@ -298,9 +299,11 @@ class _SpritesTile extends StatelessWidget {
           'Sprites: ${progress.unlockedCount} of ${spriteCatalog.length}',
         ),
         subtitle: Text(
-          recent == null
-              ? 'Answer questions to earn sprites.'
-              : 'Latest: ${recent.name}. Tap to see your collection.',
+          progress.battleAvailable
+              ? battleHomeReady
+              : recent == null
+                  ? 'Answer questions to earn sprites.'
+                  : 'Latest: ${recent.name}. Tap to see your collection.',
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(

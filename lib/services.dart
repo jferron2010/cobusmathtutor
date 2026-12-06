@@ -17,6 +17,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'battle/battle_engine.dart';
 import 'models.dart';
 import 'sprites/accomplishments.dart';
 import 'sprites/catalog.dart';
@@ -136,10 +137,13 @@ class ProgressService extends ChangeNotifier {
   /// summary. Zero means none.
   int get retroSummaryPending => prefs.getInt('spriteRetroPending') ?? 0;
 
-  /// Current stats for accomplishment checks.
+  /// Current stats for accomplishment checks. Boss battle wins
+  /// add progress credit to the total correct count, so the
+  /// existing total correct milestones advance through the same
+  /// unlock logic as normal practice.
   SpriteStats get spriteStats {
     return computeSpriteStats(
-      totalCorrect: totalCorrectAll,
+      totalCorrect: totalCorrectAll + battleCredit,
       correctIds: _correctIds,
       attemptedIds: _attemptedIds,
       bestRun: _bestRun,
@@ -196,11 +200,14 @@ class ProgressService extends ChangeNotifier {
   }
 
   /// Record one resolved question: strand score, sprite
-  /// tracking, and any sprites it earns.
+  /// tracking, and any sprites it earns. Battle answers record
+  /// the same way but pass countTowardBattle false, so fighting
+  /// a boss never feeds the next battle trigger.
   Future<List<SpriteDef>> recordOutcome({
     required MathExercise exercise,
     required bool correct,
     required bool comeback,
+    bool countTowardBattle = true,
   }) async {
     seedSpritesIfNeeded();
     final skill = exercise.strand.key;
@@ -226,6 +233,10 @@ class ProgressService extends ChangeNotifier {
     }
     final days = _practiceDays..add(_todayKey());
     await prefs.setStringList('spritePracticeDays', days.toList());
+
+    if (correct && countTowardBattle) {
+      await prefs.setInt('battleCorrectSince', battleCorrectSince + 1);
+    }
 
     final granted = _grantEarned(retro: false);
     notifyListeners();
@@ -257,6 +268,84 @@ class ProgressService extends ChangeNotifier {
     final granted = _grantEarned(retro: false);
     notifyListeners();
     return granted;
+  }
+
+  // Boss battle storage. Every getter defaults, so saves from
+  // before battles existed load unchanged: the first battle
+  // simply needs 10 fresh correct answers.
+
+  /// Correct answers since the last battle ended.
+  int get battleCorrectSince => prefs.getInt('battleCorrectSince') ?? 0;
+
+  /// Correct answers needed before the next battle: 10 normally,
+  /// 5 for a retry after a defeat.
+  int get battleThreshold => prefs.getInt('battleThreshold') ?? 10;
+
+  /// Bosses beaten so far. The next boss tier is wins plus one.
+  int get battleWins => prefs.getInt('battleWins') ?? 0;
+
+  /// Progress credit from boss wins, 5 per win, counted toward
+  /// the total correct milestones.
+  int get battleCredit => prefs.getInt('battleCredit') ?? 0;
+
+  /// The sprite last chosen for a battle, if any.
+  String? get battleChosenSpriteId => prefs.getString('battleChosenSprite');
+
+  /// A battle can start once enough correct answers are banked
+  /// and at least one sprite is earned to fight with.
+  bool get battleAvailable =>
+      unlockedCount > 0 && battleCorrectSince >= battleThreshold;
+
+  /// Correct answers still needed before the next battle.
+  int get battleCorrectNeeded {
+    final needed = battleThreshold - battleCorrectSince;
+    return needed > 0 ? needed : 0;
+  }
+
+  /// The boss waiting next.
+  BossDef get nextBoss => bossForWins(battleWins);
+
+  /// The sprite a battle defaults to: the last chosen one when
+  /// still earned, otherwise the strongest earned sprite.
+  SpriteDef? get defaultBattleSprite {
+    final unlocked = [for (final id in unlockedSpriteIds) spriteById(id)];
+    if (unlocked.isEmpty) return null;
+    final chosenId = battleChosenSpriteId;
+    for (final sprite in unlocked) {
+      if (sprite.id == chosenId) return sprite;
+    }
+    unlocked.sort((a, b) => b.power.compareTo(a.power));
+    return unlocked.first;
+  }
+
+  Future<void> setBattleChosenSprite(String spriteId) async {
+    await prefs.setString('battleChosenSprite', spriteId);
+    notifyListeners();
+  }
+
+  /// Record a boss victory: one more win, 5 progress credit
+  /// toward the total correct milestones, and the battle
+  /// counter resets to the normal 10. Returns sprites the
+  /// credit earned, for celebrations.
+  Future<List<SpriteDef>> recordBattleWin() async {
+    seedSpritesIfNeeded();
+    await prefs.setInt('battleWins', battleWins + 1);
+    await prefs.setInt('battleCredit', battleCredit + 5);
+    await prefs.setInt('battleCorrectSince', 0);
+    await prefs.setInt('battleThreshold', 10);
+    final granted = _grantEarned(retro: false);
+    notifyListeners();
+    return granted;
+  }
+
+  /// Record a boss defeat. Nothing is taken away: sprites,
+  /// streaks, and progress all stay. A retry unlocks after 5
+  /// more correct answers.
+  Future<void> recordBattleLoss() async {
+    seedSpritesIfNeeded();
+    await prefs.setInt('battleCorrectSince', 0);
+    await prefs.setInt('battleThreshold', 5);
+    notifyListeners();
   }
 
   /// Take one sprite out of the celebration queue.

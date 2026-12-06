@@ -12,6 +12,7 @@ import '../content/lessons.dart';
 import '../models.dart';
 import '../services.dart';
 import 'answer_panel.dart';
+import 'battle.dart';
 import 'lesson.dart';
 import 'scratchpad.dart';
 import 'sprites.dart';
@@ -40,6 +41,7 @@ class DrillScreen extends StatefulWidget {
 class _DrillScreenState extends State<DrillScreen> {
   late final List<MathExercise> _items;
   int _index = 0;
+  bool _battleOffered = false;
 
   @override
   void initState() {
@@ -66,9 +68,27 @@ class _DrillScreenState extends State<DrillScreen> {
   Future<void> _next() async {
     await drainSpriteCelebrations(context, widget.progress);
     if (!mounted) return;
+    await _maybeOfferBattle();
+    if (!mounted) return;
     setState(() {
       _index = (_index + 1) % _items.length;
     });
+  }
+
+  /// At a question boundary, offer a ready boss battle once per
+  /// practice session. Declining leaves the battle waiting on
+  /// the collection screen.
+  Future<void> _maybeOfferBattle() async {
+    if (_battleOffered || !widget.progress.battleAvailable) return;
+    _battleOffered = true;
+    final fight = await showBattleInviteDialog(context, widget.progress);
+    if (fight && mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => BattleScreen(progress: widget.progress),
+        ),
+      );
+    }
   }
 
   @override
@@ -217,6 +237,7 @@ class WordProblemScreen extends StatefulWidget {
 class _WordProblemScreenState extends State<WordProblemScreen> {
   late final List<MathExercise> _items;
   int _index = 0;
+  bool _battleOffered = false;
 
   @override
   void initState() {
@@ -245,9 +266,27 @@ class _WordProblemScreenState extends State<WordProblemScreen> {
   Future<void> _next() async {
     await drainSpriteCelebrations(context, widget.progress);
     if (!mounted) return;
+    await _maybeOfferBattle();
+    if (!mounted) return;
     setState(() {
       _index = (_index + 1) % _items.length;
     });
+  }
+
+  /// At a question boundary, offer a ready boss battle once per
+  /// practice session. Declining leaves the battle waiting on
+  /// the collection screen.
+  Future<void> _maybeOfferBattle() async {
+    if (_battleOffered || !widget.progress.battleAvailable) return;
+    _battleOffered = true;
+    final fight = await showBattleInviteDialog(context, widget.progress);
+    if (fight && mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => BattleScreen(progress: widget.progress),
+        ),
+      );
+    }
   }
 
   @override

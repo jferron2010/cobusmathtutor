@@ -11,6 +11,7 @@ import '../services.dart';
 import '../sprites/accomplishments.dart';
 import '../sprites/catalog.dart';
 import '../sprites/sprite_view.dart';
+import 'battle.dart';
 
 const String spritesTitle = 'My Sprites';
 const String newSpriteHeading = 'New sprite!';
@@ -238,6 +239,8 @@ class CollectionScreen extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),
+              _BattleCard(progress: progress),
+              const SizedBox(height: 16),
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -268,6 +271,54 @@ class CollectionScreen extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _BattleCard extends StatelessWidget {
+  final ProgressService progress;
+
+  const _BattleCard({required this.progress});
+
+  @override
+  Widget build(BuildContext context) {
+    final boss = progress.nextBoss;
+    final available = progress.battleAvailable;
+    final String subtitle;
+    if (progress.unlockedCount == 0) {
+      subtitle = battleCardNoSprites;
+    } else if (available) {
+      subtitle = '${battleCardReady(boss)}\n${battleWinsLine(progress.battleWins)}';
+    } else {
+      subtitle =
+          '${battleCardProgress(progress.battleCorrectNeeded, boss)}\n${battleWinsLine(progress.battleWins)}';
+    }
+    return Card(
+      color: spriteBackdrop,
+      child: ListTile(
+        leading: Transform.scale(
+          scaleX: -1,
+          child: SpriteView(sprite: boss.sprite, size: 52),
+        ),
+        title: const Text(
+          battleCardTitle,
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: Colors.white70),
+        ),
+        trailing: available
+            ? FilledButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => BattleScreen(progress: progress),
+                  ),
+                ),
+                child: const Text(battleCardButton),
+              )
+            : null,
       ),
     );
   }
